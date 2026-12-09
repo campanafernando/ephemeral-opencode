@@ -24,7 +24,9 @@ bash scripts/check.sh
 
 That single script — compileall, pytest for `panel`/`bridge`, a
 per-file `node --check` loop, gitleaks when available, and
-`git diff --check` — is the source of truth; CI runs the same script.
+`git diff --check` — is the source of truth. GitHub CI is intentionally not
+included; run it locally (a separate Railway-hosted CI/CD project is the
+intended runner).
 See [docs/validation.md](docs/validation.md) for what each step does
 and for its scope (legacy components keep their own suites). Please
 link there instead of copying a diverging variant of the commands.

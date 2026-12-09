@@ -1,9 +1,10 @@
 # Validation
 
 One canonical, reproducible check block for the default profile
-(`panel` + `bridge`, plus the default Node scripts). CI runs the same
-script, so local and CI results match. See
-[CONTRIBUTING.md](../CONTRIBUTING.md) for how to contribute.
+(`panel` + `bridge`, plus the default Node scripts). Run it locally; GitHub
+CI is intentionally not included (a separate Railway-hosted CI/CD project
+is the intended runner). See [CONTRIBUTING.md](../CONTRIBUTING.md) for how
+to contribute.
 
 ## Prerequisites
 
@@ -58,8 +59,6 @@ so running the script does not dirty the tree.
 This block covers the default profile only. Legacy/optional components
 (`backup-drive`, `gateway`, `telegram-bot`, `session-bridge`) keep their
 own suites and are not part of the canonical block; run those separately
-when working on them. The CI workflow is kept as
-[`docs/ci-workflow.yml`](ci-workflow.yml) (pushing to `.github/workflows/`
-needs GitHub `workflow` scope); copy it there when your token/account has
-that scope. It runs this same script on Python 3.12 + Node 20 with
-gitleaks installed, and fails on any step error.
+when working on them. GitHub CI is intentionally not included; run
+`scripts/check.sh` locally (a separate Railway-hosted CI/CD project is the
+intended runner).

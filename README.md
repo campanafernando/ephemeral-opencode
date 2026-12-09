@@ -151,7 +151,9 @@ bash scripts/check.sh
 
 `docs/validation.md` is the single source of truth (compileall, per-service
 venvs/pytest, per-file `node --check`, gitleaks when available,
-`git diff --check`); CI runs the same script. Legacy modules
+`git diff --check`). GitHub CI is intentionally not included; run the script
+locally (a separate Railway-hosted CI/CD project is the intended runner).
+Legacy modules
 (`backup-drive`, `telegram-bot`, `gateway`, `session-bridge`) keep their own
 suites when that profile is used — do not add them to the default block.
 
