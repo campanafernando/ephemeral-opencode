@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Canonical validation for the default profile (panel + bridge).
-# Mirrored by the CI template (docs/ci-workflow.yml); documented in docs/validation.md.
+# Canonical validation for this repo (panel + bridge + Node scripts).
+# Documented in docs/validation.md; run locally (no CI in this repo).
 # Steps: compileall -> pytest (per-service venvs) -> node --check loop ->
 # gitleaks (if installed) -> git diff --check.
 set -euo pipefail
@@ -43,7 +43,7 @@ echo "==> gitleaks"
 if command -v gitleaks >/dev/null 2>&1; then
   gitleaks detect --source . --redact
 else
-  echo "    gitleaks not installed; skipping secret scan (CI installs it)"
+  echo "    gitleaks not installed; skipping secret scan"
 fi
 
 echo "==> git diff --check"

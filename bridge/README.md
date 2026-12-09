@@ -28,6 +28,6 @@ python3 -m venv .venv
 .venv/bin/python -m pytest tests -q
 ```
 
-Config by env only; names in `.env.example`. Deployed as a shadow API; the
-poller is a separate process and is not started here. Deployment-specific
-state lives outside this repository.
+Config by env only; names in `.env.example`. Deploy the API as its own
+service; each poller is a separate process/service and is never started by
+the API image. Deployment-specific state lives outside this repository.

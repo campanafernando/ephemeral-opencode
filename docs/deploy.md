@@ -10,9 +10,11 @@ defined in [docs/architecture.md](architecture.md) (Portability contract);
 this file covers only the deploy delta. Env names are listed per service:
 root `.env.example` ([../.env.example](../.env.example)) for shared/panel/
 browser names and `bridge/.env.example` for bridge/poller names. The
-default profile is **6 logical services = 5 repo images + Postgres**
+profile is **6 logical services = 5 repo images + Postgres**
 (`+1` bridge poller process per bot token at cutover, not counted in the
-6); legacy services are a separate, opt-in profile below.
+6). Legacy and operator-specific modules from the maintainer's private
+deployment are not included in this public repo; they live in the
+operator's private workspace.
 
 ## Generic deploy contract
 
@@ -22,8 +24,7 @@ Any Docker-compatible host (VPS + container runtime, another PaaS,
 Kubernetes) that can:
 
 - build the listed contexts (a `Dockerfile` in each subdirectory) and run
-  long-lived processes (OpenCode server/watchdog, bot polling; Celery
-  worker/beat and Redis only in the legacy-inclusive profile);
+  long-lived processes (OpenCode server/watchdog, bot polling);
 - provision **Postgres** (step 0 below): a private database on `5432` with
   a persistent, backed-up data volume — the bridge does not embed or
   self-provision it, and a fresh empty database is not usable until the
@@ -53,21 +54,13 @@ the reference profile only adds host-specific URL values for the same vars.
 |---|---|---|---|---|
 | `opencode` | `opencode/` | `opencode-data`→`/root` | `8787` helper (private); OpenCode server (private listener/proxy, see topology note) | `BACKUP_TOKEN`,`BACKUP_URL`, server-side OpenCode auth secret matching the bridge (`OPENCODE_PASSWORD` or `OPENCODE_TOKEN`),`NODE_ENV=production` (+ reference-profile API token, see below) |
 | `opencode-backup` | `backup/` | `opencode-backup-volume`→`/data` | `8080` (private) | `BACKUP_TOKEN`,`PORT=8080`,`DATA_DIR=/data`,`BACKUP_RETENTION`,`WORKSPACE_RETENTION=14` |
-| `opencode-panel` | `panel/` | — | `8080` (public, behind TLS) | `PANEL_CPF`,`PANEL_PASSWORD`,`PANEL_SECRET`,`BACKUP_TOKEN`,`BACKUP_URL`,`HELPER_URL`,`BROWSER_*` (incl. `BROWSER_PASSWORD`,`BROWSER_CDP_URL`,`BROWSER_PUBLIC_URL`,`CDP_TOKEN`/`BROWSER_CDP_TOKEN`); after bridge deploy: `SALES_API_URL`,`SALES_API_TOKEN` (flip step below) |
+| `opencode-panel` | `panel/` | — | `8080` (public, behind TLS) | `PANEL_CPF`,`PANEL_PASSWORD`,`PANEL_SECRET`,`BACKUP_TOKEN`,`BACKUP_URL`,`HELPER_URL`,`BROWSER_*` (incl. `BROWSER_PASSWORD`,`BROWSER_CDP_URL`,`BROWSER_PUBLIC_URL`,`CDP_TOKEN`/`BROWSER_CDP_TOKEN`); `SALES_API_URL`,`SALES_API_TOKEN` (sales wiring step below) |
 | `browser` | `browser/` | `browser-volume`→`/config` | `9223` CDP proxy (private only); Selkies UI (public, behind TLS) | `CDP_TOKEN` (fallback `BROWSER_CDP_TOKEN`),`BROWSER_INTERNAL_HOST`,`PASSWORD`,`CUSTOM_USER`,`PUID`,`PGID` |
 | `bridge` | `bridge/` | — (host-managed Postgres, step 0) | `8080` (private) | `DATABASE_URL`,`INTERNAL_TOKEN`,`SALES_API_TOKEN`,`PANEL_SALES_TOKEN`,`OPENCODE_URL` + exactly one of `OPENCODE_PASSWORD`/`OPENCODE_TOKEN`; poller processes (separate services, cutover only) add `TELEGRAM_BOT_TOKEN`,`BOT_SLUG`,`TELEGRAM_GROUP_ID`,`TELEGRAM_ALLOWED_USER_IDS` |
 | Postgres | host-managed image/service (no repo context) | host-managed data volume (backed up by host) | `5432` (private TCP only) | host-provisioned; issue `DATABASE_URL` to bridge/pollers only |
-| `backup-drive` | `backup-drive/` | — | `8080` (private) | `REDIS_URL`,`BACKUP_URL`,`BACKUP_TOKEN`,`API_TOKEN`,`RCLONE_*` (incl. `RCLONE_CONFIG_DRIVE_TOKEN`,`RCLONE_CONFIG_DRIVE_CLIENT_SECRET`,`RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID`),`GDRIVE_FOLDER`,`PORT=8080`,`CRON_*`,`WORKSPACE_*`,`NOTIFY_PROVIDER`,`TELEGRAM_*` |
-| `telegram-bot` | `telegram-bot/` | `telegram-bot-volume`→`/data` | `8080` health (private/internal) | `TELEGRAM_BOT_TOKEN`,`TELEGRAM_GROUP_ID`,`TELEGRAM_ALLOWED_USER_IDS`,`OPENCODE_API_KEY`,`OPENCODE_API_BASE`,`OPENCODE_MODEL`,`OPENCODE_SESSION_ID`,`TELEGRAM_ACCEPT_PLAIN`,`BOT_FREELANCER_*` |
-| `backup-redis` | (Redis image) | — | `6379` (private) | `REDIS_PASSWORD` (optional) |
-
-Rows below Postgres (`backup-drive`, `telegram-bot`, `backup-redis`) are
-**legacy-inclusive profile only** — not part of the default 6. `gateway`
-is a library inside legacy services, and `session-bridge` is an optional
-manual process (not built/started by the `opencode` image; no `:8788` by
-default). Counting: 6 logical = `opencode`, `opencode-backup`,
-`opencode-panel`, `browser`, `bridge`, Postgres; `+1` poller process per
-bot token at cutover.
+Counting: 6 logical = `opencode`, `opencode-backup`, `opencode-panel`,
+`browser`, `bridge`, Postgres; `+1` poller process per bot token at
+cutover.
 
 ### Secrets (deploy delta)
 
@@ -79,15 +72,15 @@ tokens, cloud token prefixes, PEM keys, `service.json`, `rclone.conf`,
 placeholders only. See [docs/security.md](security.md).
 
 - `BACKUP_TOKEN` must be **identical** in `opencode`, `opencode-backup`,
-  `opencode-panel`, `backup-drive`, and the helpers; at runtime it is also
-  written to `/root/.opencode-backup-token` (600).
+  `opencode-panel`, and the helpers; at runtime it is also written to
+  `/root/.opencode-backup-token` (600).
 - `CDP_TOKEN` is shared by `browser` and `opencode-panel`: the browser proxy
   renders `__CDP_TOKEN__` from it at runtime, and the panel sends it as
   `X-CDP-Token`. Both sides also accept `BROWSER_CDP_TOKEN` as the fallback
   name; `BROWSER_INTERNAL_HOST` (browser service) is the private hostname
   rewritten into CDP `ws://` URLs (default bare `browser`). There are no
   `CDP_PROXY_PORT`/`CDP_UPSTREAM_PORT`/`CDP_PUBLIC_HOST` envs in code.
-- `API_TOKEN` is the `backup-drive` trigger secret. Bridge → OpenCode auth:
+- Bridge → OpenCode auth:
   set exactly one of `OPENCODE_PASSWORD` (sends HTTP Basic
   `opencode:<password>`, takes precedence) or `OPENCODE_TOKEN` (sends
   `Authorization: Bearer …`), matching how your OpenCode server expects
@@ -96,7 +89,7 @@ placeholders only. See [docs/security.md](security.md).
   `SALES_API_TOKEN`, the panel alias `PANEL_SALES_TOKEN`, `BACKUP_TOKEN` and
   `INTERNAL_TOKEN` on `/api/sales/summary`; the code adds the internal token
   to the sales set, so “internal stays distinct” is **not** true by default.
-  Use distinct SALES/PANEL values for the flip; if you need strict
+  Use distinct SALES/PANEL values; if you need strict
   separation, change the bridge config in a separate code change. Values
   live only in the host secret store.
 - Tokens are **Bearer-header only** by default (`BACKUP_TOKEN` on backup,
@@ -147,9 +140,9 @@ The bridge does not provision its database. On a fresh install, in order:
 
 Create the services from the build contexts in the table above, attach
 the volumes, and set the envs from `../.env.example` +
-`bridge/.env.example`. Two orders — do not mix them:
+`bridge/.env.example`, in this dependency order:
 
-**Default (6)** — new installs; no Celery, no Redis:
+**Default (6)** — no Celery, no Redis:
 
 0. Postgres + schema + seed (step 0 above).
 1. `opencode-backup` (volume `/data`; `BACKUP_TOKEN`). On a fresh volume,
@@ -170,37 +163,17 @@ the volumes, and set the envs from `../.env.example` +
    time (`BOT_SLUG` matching a seeded `bot` row).
 4. `opencode-panel`.
 5. `browser` (sleepable).
-6. **Panel sales flip (explicit step, not a code default):** the panel
-   code still defaults `SALES_API_URL=http://backup-drive:8080`. With no
-   `backup-drive` in the default profile, set on the panel
-   `SALES_API_URL=http://bridge:8080` (private bridge URL in the
-   reference profile) and `SALES_API_TOKEN` to a value the bridge
-   accepts for sales (set the same value as `PANEL_SALES_TOKEN` — or
-   `SALES_API_TOKEN` — on the bridge), then apply per your host's env
-   procedure (redeploy/restart of the panel only). Rollback = point
-   `SALES_API_URL` back. Existing personal deployments keep the legacy
-   default until the operator performs this flip deliberately.
+6. **Panel sales wiring:** the panel code defaults
+   `SALES_API_URL=http://bridge:8080`. On the reference profile, set the
+   panel's `SALES_API_URL` explicitly to the bridge's private URL and
+   `SALES_API_TOKEN` to a value the bridge accepts for sales (set the
+   same value as `PANEL_SALES_TOKEN` — or `SALES_API_TOKEN` — on the
+   bridge), then apply per your host's env procedure (redeploy/restart
+   of the panel only).
 7. Expose only the intended public endpoints (panel, browser UI, helper
    where needed for pairing) behind TLS; keep CDP and Postgres private.
 8. Configure the **external backup scheduler** (see First boot), then
    run the on-demand pairing flow (below) to learn the durable address.
-
-**Legacy-inclusive** — existing personal deployments / migration only,
-added on top of a running default profile (order unchanged for them):
-
-1. `backup-redis` (Celery broker/backend).
-2. `backup-drive` (rclone remote; `API_TOKEN`; beat).
-3. `telegram-bot` — last; stop the legacy bot owning a token before
-   starting that token's bridge poller (one token at a time, avoids 409).
-
-`gateway` remains a library inside the legacy services and
-`session-bridge` an optional manual process in the `opencode` namespace
-(not a deployed service; no `:8788` by default) — neither is part of
-either count above.
-
-`backup-drive` setup (operator-run, legacy only): `rclone authorize drive`, inject the
-`RCLONE_CONFIG_DRIVE_TOKEN` JSON as a secret, do not commit `rclone.conf`,
-and keep folder `GDRIVE_FOLDER` private.
 
 ### First boot and subsequent boots
 
@@ -220,8 +193,7 @@ with `exec tail -f /dev/null`. **There is no 180s (or any periodic) loop in
   periodic snapshots run only if the operator configures one — host
   cron/systemd or OpenCode automations invoking `scripts/backup.mjs`
   (DB snapshots) and `scripts/workspace-backup.mjs` (workspace state) at
-  the profile's cadence (personal reference profile: 15m DB / 1h
-  workspace; legacy Drive cadence in `backup-drive/opencode-automation.md`).
+  the profile's cadence (a typical profile choice: 15m DB / 1h workspace).
   A fresh install is not backed up periodically until these entries
   exist; verify new snapshots actually appear in `opencode-backup`.
 - `scripts/bootstrap.sh` rebuilds after a redeploy. `scripts/restore.mjs`
@@ -246,7 +218,7 @@ with `exec tail -f /dev/null`. **There is no 180s (or any periodic) loop in
 
 Keep the total within budget — see [docs/cost.md](cost.md) for suggested
 sizing. Stateful services must be always-on or have carefully managed
-wake/restore behavior (OpenCode state, backup storage, Redis, bot polling).
+wake/restore behavior (OpenCode state, backup storage, bot polling).
 Sleep/scale-to-zero is a platform optimization for stateless or on-demand
 services, not an architectural requirement.
 
@@ -259,19 +231,9 @@ gitleaks when installed, diff check):
 bash scripts/check.sh          # see docs/validation.md
 ```
 
-Legacy-inclusive profile, when used, adds its own shells/suites:
-
-```sh
-sh -n opencode/boot.sh scripts/watchdog.sh scripts/bootstrap.sh browser/svc-cdp-proxy-run
-python -m compileall backup-drive gateway telegram-bot
-pytest backup-drive gateway/tests telegram-bot/tests
-(cd backup && node --test)
-(cd session-bridge && node --test test/*.test.mjs)
-```
-
 Then run a secret scan and review the diff; never commit secrets. Shell
 dialects: `boot.sh` and `svc-cdp-proxy-run` are bash;
-`watchdog.sh`/`bootstrap.sh` are sh/bash; `backup-drive` `entrypoint.sh` is sh.
+`watchdog.sh`/`bootstrap.sh` are sh/bash.
 
 ### Post-deploy checks (manual)
 
@@ -280,8 +242,6 @@ dialects: `boot.sh` and `svc-cdp-proxy-run` are bash;
   demand, and confirm snapshots at `/snapshots` and workspace state at
   `/workspace/snapshots`. Workspace backups are state-only (no `.git`, no
   binaries; see [docs/architecture.md](architecture.md)).
-- `backup-drive`: run `dry_run`, then test a real archive of snapshots older
-  than 7 days to Drive; `WORKSPACE_RETENTION=14` (table above).
 - `bridge`: `GET /health` and `GET /ready` = 200 (private network) **and**
   `GET /v1/bots` (Bearer `INTERNAL_TOKEN`) lists the seeded slug — `/ready`
   alone passes on an unseeded database and does not prove schema/seed;
@@ -290,9 +250,9 @@ dialects: `boot.sh` and `svc-cdp-proxy-run` are bash;
   `alert`/`outbox` row (202) is the expected end state: no consumer in
   this repo delivers it, so do not treat "no message arrived" as a deploy
   failure.
-- `opencode-panel` (default profile): after the `SALES_API_URL` flip,
-  confirm the sales card reads from `bridge` (not legacy `backup-drive`);
-  before the flip an empty/zero sales card is expected.
+- `opencode-panel`: confirm the sales card reads from `bridge` via
+  `SALES_API_URL`; if the bridge is unreachable an empty/zero sales card
+  is expected.
 - External backup scheduler: confirm a scheduled run actually creates new
   snapshots/workspace state in `opencode-backup` (boot alone schedules
   nothing).
@@ -320,23 +280,19 @@ stays unchanged on other hosts.
 ### Services, URLs, and domains
 
 Create one service per subdirectory (Dockerfile in each; Postgres as a
-separate host-managed service; `backup-redis` from the Redis image only in
-the legacy-inclusive profile), attach the volumes named in the table
-above, and deploy in the generic-contract order: **Default (6)** — step 0
+separate host-managed service), attach the volumes named in the table
+above, and deploy in the generic-contract order: step 0
 Postgres/schema/seed first, then `opencode-backup`, `opencode`, `bridge`,
-`opencode-panel` (+ sales flip after bridge), `browser`. The
-legacy-inclusive order (`backup-redis` → `backup-drive` → `telegram-bot`
-last) applies only when adding legacy services. Set the essential vars
-from that single table, with these profile URL values:
+`opencode-panel` (sales wiring after bridge), `browser`. Set the
+essential vars from that single table, with these profile URL values:
 
 - `BACKUP_URL=http://<backup-service>.railway.internal:8080`
 - `HELPER_URL=http://<opencode-service>.railway.internal:8787`
 - `BROWSER_CDP_URL=http://<browser-service>.railway.internal:9223`
 - `BROWSER_PUBLIC_URL=https://<browser-public>.up.railway.app`
-- `REDIS_URL=redis://<redis-service>.railway.internal:6379/0` (legacy only)
 - Bridge private DNS follows the same pattern:
   `http://<bridge-service>.railway.internal:8080` (no public domain needed;
-  panel sales flip after bridge: `SALES_API_URL=http://<bridge-service>.railway.internal:8080`).
+  panel sales wiring after bridge: `SALES_API_URL=http://<bridge-service>.railway.internal:8080`).
 - Postgres: `DATABASE_URL` = the host-managed Postgres private connection
   string (`5432`, private only; value from the secret store, name only here).
 - Bridge → OpenCode: the shipped `boot.sh` binds the server to loopback
@@ -349,9 +305,6 @@ from that single table, with these profile URL values:
   bridge `/ready` fails `503`; this is a documented deploy step, not a code
   default.
 
-The legacy-inclusive profile may add `backup-drive`, `backup-redis`,
-a legacy coordinator and legacy Telegram bots alongside the bridge; a new
-install should start with the 6-service profile and skip Celery/Redis.
 Deployment-specific ids/state live in the private orchestrator workspace.
 
 Generated public domains (customizable), with TLS terminated by the
@@ -368,7 +321,7 @@ and `opencode-panel` in this profile only.
 
 Cap ~US$ 20/month. Suggested memory (P1, set in the dashboard):
 `opencode` 1 GB, `browser` 2 GB, `opencode-backup`/`opencode-panel`/
-`backup-drive` 256 MB, `backup-redis` 128 MB; usage soft 15 / hard 20.
+`bridge` 256 MB; usage soft 15 / hard 20.
 Sizing rationale: [docs/cost.md](cost.md).
 
 Run the post-deploy checks above, plus `railway logs` for service output.

@@ -21,17 +21,17 @@ opencode/       Dockerfile, boot.sh, config default
 panel/          FastAPI app, requirements, Dockerfile
 browser/        Dockerfile, cdp-proxy template, s6 service
 backup/         Node server.js, package.json
-backup-drive/   FastAPI + Celery + rclone
 bridge/         Thin FastAPI/Postgres API + Telegram poller (app.poller)
 scripts/        backup/restore/workspace/watchdog/link-helper
-docs/           arquitetura, deploy, segurança, custo
+docs/           arquitetura, deploy, segurança, custo, validação
 ```
+
+Módulos legados/pessoais do setup original do mantenedor não ficam neste
+repo público; vivem no workspace privado do operador.
 
 ## Como validar
 
-- `bash scripts/check.sh` — bloco canônico do default (panel + bridge);
-  ver `docs/validation.md`. CI roda o mesmo script.
-- Legado (`backup-drive`, `gateway`, `telegram-bot`, `session-bridge`):
-  suites próprias quando esse perfil for usado.
+- `bash scripts/check.sh` — bloco canônico (panel + bridge + scripts Node);
+  ver `docs/validation.md`. Sem CI neste repo: rode localmente.
 - Secret scan: `gitleaks`, `trufflehog` ou grep pelos padrões conhecidos.
 - Não iniciar serviços de produção durante testes.

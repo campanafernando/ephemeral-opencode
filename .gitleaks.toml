@@ -1,29 +1,10 @@
-# Gitleaks allowlist for confirmed test-fixture false positives.
+# Gitleaks config for the secret scan in scripts/check.sh.
 #
-# The findings below are fakes, not real credentials:
-# - backup-drive/tests/test_redaction.py uses an AKIA-shaped sequential
-#   fixture string to verify secret redaction works.
-# - backup-drive/notifications/envelope.py passes the MAX_ID_LENGTH
-#   constant as the max_length argument; the generic-api-key rule flags
-#   that literal assignment shape.
-#
-# extend.useDefault keeps every default gitleaks rule active. Each
-# allowlist below is scoped with condition "AND": the finding must be in
-# the exact file path AND match the fixture-shape regex. No rule is
-# disabled globally, and no other file is affected. This file contains
-# patterns only, never example secret values.
+# extend.useDefault keeps every default gitleaks rule active. There are no
+# allowlists: test fixtures in this repo are obviously fake and must never
+# match a real-credential rule; if a fixture ever trips a rule, fix the
+# fixture shape instead of allowlisting a path. This file contains patterns
+# only, never example secret values.
 
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "generic-api-key FP: AKIA-shaped redaction fixture in test_redaction.py (fake, sequential digits)"
-condition = "AND"
-paths = ['''backup-drive/tests/test_redaction\.py$''']
-regexes = ['''AKIA[0-9]{10}[A-Z]{6}''']
-
-[[allowlists]]
-description = "generic-api-key FP: max_length argument set to MAX_ID_LENGTH constant in envelope.py (code literal, not a credential)"
-condition = "AND"
-paths = ['''backup-drive/notifications/envelope\.py$''']
-regexes = ['''max_length\s*=\s*MAX_ID_LENGTH''']

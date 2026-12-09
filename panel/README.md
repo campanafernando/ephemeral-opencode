@@ -21,7 +21,7 @@ ao backup acontece **no servidor**; `BACKUP_TOKEN` nunca aparece no HTML/JS.
 | `BACKUP_URL` | não | `http://opencode-backup:8080` | Base do serviço de backup (nome bare de serviço Docker). |
 | `HELPER_URL` | não | `http://opencode:8787` | Primeira tentativa do helper de links. |
 | `HELPER_PUBLIC_URL` | não | vazio | Fallback do helper (ex.: URL pública) se `HELPER_URL` falhar. |
-| `SALES_API_URL` | não | `http://backup-drive:8080` (código) | Proxy do resumo de sales. **No default 6, apontar para `http://bridge:8080`** — o default de código ainda é o legado. |
+| `SALES_API_URL` | não | `http://bridge:8080` (código) | Proxy do resumo de sales (bridge). No perfil de referência, apontar explicitamente para a URL privada do bridge. |
 | `SALES_API_TOKEN` | não | fallback `BACKUP_TOKEN` | Bearer enviado ao `SALES_API_URL` (só servidor). No bridge, vale também `PANEL_SALES_TOKEN`. |
 | `SALES_DB_PATH` | não | `/data/sales.db` | SQLite local lido quando o arquivo existe; sem arquivo, o painel usa o proxy acima e retorna zeros se ele falhar. |
 | `PANEL_TRUST_X_FORWARDED_FOR` | não | desligado | Só `=1` confia em `X-Forwarded-For` (IP do limiter de login). Usar apenas atrás de proxy conhecido (ex.: edge do Railway); default é o IP do socket. |

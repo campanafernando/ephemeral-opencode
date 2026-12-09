@@ -16,10 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     for both services with dev dependencies installed explicitly, a
     per-file `node --check` loop, `gitleaks detect` when available, and
     `git diff --check`.
-  - GitHub CI intentionally not included; a separate Railway-hosted CI/CD
-    project is the intended runner.
-  - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) and a GitHub bug
-    report issue template (`.github/ISSUE_TEMPLATE/`).
+  - Local validation only; no CI is included in this repository.
+  - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1).
+  - Legacy and operator-specific modules are not part of this public
+    snapshot; they live in the maintainer's private workspace.
 
 ### Changed
 

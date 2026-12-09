@@ -1,9 +1,10 @@
 # Custo
 
 Meta ~US$ 20/mês. Cap no dashboard Railway. Sem GPU. Tudo
-Railway + Google Drive (rclone). Serverless sleep onde possível. Nenhum custo extra
+no provedor do perfil (referência: Railway), arquivamento off-host pelo
+operador fora deste repo. Serverless sleep onde possível. Nenhum custo extra
 deste repo; não faz deploy. Números abaixo são a configuração sugerida, não medição.
-O default é **6 serviços + 1 processo poller**; o legado fica fora desta conta.
+O perfil é **6 serviços + 1 processo poller por token**.
 
 ## Serviços e recursos (default sugerido)
 
@@ -27,16 +28,6 @@ P1: aplicar no dashboard — usage **soft 15 / hard 20**; `opencode` 1 GB; `brow
 `bridge`/`opencode-backup`/`opencode-panel` 256 MB; poller 128–256 MB; Postgres no
 menor plano que caiba no cap. Limite total ~US$ 20/mês.
 
-## Legado (fora do default)
-
-Setup pessoal antigo; não entra nos ~US$ 20/mês acima. Só ligar se usar:
-
-| Serviço | Memória | CPU | Sleep | Notas |
-|---|---|---|---|---|
-| `backup-drive` | 256 MB | ~0.25 | não | rclone; Celery 2; agendado |
-| `backup-redis` | 128 MB | ~0.25 | não | broker do Celery do `backup-drive` |
-| `telegram-bot` | — | — | — | bot anterior; no default, substituído por bridge + poller |
-
 ## O que reduz custo
 
 - **Serverless sleep** em `browser` e `opencode-panel` (acorda por requisição); `opencode`
@@ -44,19 +35,18 @@ Setup pessoal antigo; não entra nos ~US$ 20/mês acima. Só ligar se usar:
 - **State-only backups**: workspace *manifest+diffs+untracked pequenos*, sem `.git`/binários;
   teto `WORKSPACE_MAX_BYTES` 100MB; `MAX_*`; não copiar mídia; `.gitignore` em repos.
   OpenCode snapshot `VACUUM INTO`, retenção 100 local+remoto; 3 locais.
-- **Retenção**: `BACKUP_RETENTION=100`; `WORKSPACE_RETENTION=14` (source + matching no
-  backup-drive); archive >7 dias no Drive (nunca `latest`); verificação antes de DELETE;
-  não duplica por SHA-256 (idempotente). `RCLONE` sem egress extra interno Railway.
-- **Cadência**: OpenCode backup ~3–5 min (link) + snapshot; workspace horário (producer);
-  sync `15 3`, archive `45 3` (só no legado `backup-drive`, se ligado). Poller: long-poll
-  contínuo, sem fila nem broker.
+- **Retenção**: `BACKUP_RETENTION=100`; `WORKSPACE_RETENTION=14` (aplicado
+  no serviço de backup e configurado também na origem que produz o estado).
+  O arquivamento off-host (se houver) é do operador, fora deste repo.
+- **Cadência**: OpenCode backup ~3–5 min (link) + snapshot; workspace horário
+  (producer). Poller: long-poll contínuo, sem fila nem broker.
 - **Imagens slim**: `node:22-slim`, `python:3.12-slim`, `no-cache`. `node_modules`/`.venv`
   não versionados.
 - **Memória/volumes** como tabela; `browser` maior (Chromium); `opencode` DB pode crescer —
   monitorar volume; `VACUUM INTO`; limpar `shell`/`tool-output`.
 - **MCPs duplicados** limpar (P1) reduz restarts; `railway` MCP local sem custo externo.
-- **Custo Drive**: Google Drive storage; *state-only* pequeno; sem egress público.
-  rclone remote privado. Sem object storage extra (P2 avaliar).
+- **Custo de arquivamento off-host**: *state-only* pequeno; sem egress público
+  se o destino for privado. Sem object storage extra (P2 avaliar).
 
 ## O que cortar se estourar
 
@@ -66,12 +56,10 @@ Setup pessoal antigo; não entra nos ~US$ 20/mês acima. Só ligar se usar:
   para o mesmo token.
 - `P2`: merge painel no `opencode`; object storage em vez de volume; sem `browser`
   quando não usado; Postgres gerenciado no menor plano.
-- Legado (se ligado): `backup-drive` escala 0 quando idle; reduzir `CELERY_CONCURRENCY`;
-  não rodar `backup-drive` + `backup-redis` se usar sync externo.
 
 ## Cap e observabilidade
 
 Cap US$ 20; `railway logs`; `GET /health`; `GET /api/status`; snapshots counts; backup.log;
-watchdog; `/health`/`/ready` do backup-drive (legado, se ligado). Sem segredos em logs.
+watchdog. Sem segredos em logs.
 Não iniciar produção em testes. Ver `docs/deploy.md`, `docs/security.md`.
 P1 operacional não implementado aqui.

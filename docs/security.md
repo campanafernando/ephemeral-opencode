@@ -18,11 +18,9 @@
 
 ## Segredos (nomes; nunca valores no repo)
 
-`RAILWAY_API_TOKEN`, `BACKUP_TOKEN`, `API_TOKEN`, `CDP_TOKEN`/`X-CDP-Token`,
+`RAILWAY_API_TOKEN`, `BACKUP_TOKEN`, `CDP_TOKEN`/`X-CDP-Token`,
 `BROWSER_CDP_TOKEN`, `PANEL_CPF`, `PANEL_PASSWORD`, `PANEL_SECRET`,
 `BROWSER_PASSWORD` (lida só no servidor do painel; nunca renderizada),
-`RCLONE_CONFIG_DRIVE_TOKEN`, `RCLONE_CONFIG_DRIVE_CLIENT_ID`,
-`RCLONE_CONFIG_DRIVE_CLIENT_SECRET`, `REDIS_URL` (legado), `REDIS_PASSWORD` (legado),
 `OPENCODE_TOKEN` (OAuth OpenCode), `OPENCODE_PASSWORD`, `DATABASE_URL` (Postgres do
 bridge/poller), `INTERNAL_TOKEN`, `SALES_API_TOKEN`, `PANEL_SALES_TOKEN`,
 `ADMIN_TOKEN`, `TELEGRAM_BOT_TOKEN`, token `gh` do usuário, chaves SSH,
@@ -36,9 +34,9 @@ bridge/poller), `INTERNAL_TOKEN`, `SALES_API_TOKEN`, `PANEL_SALES_TOKEN`,
 - **workspace-backup.mjs**: redige `AKIA[0-9A-Z]{16}`, PEM, `gh[pousr]_…`, `xox…`; exclui
   `.env`, keys, `id_rsa/ed25519/ecdsa`, `*.pem/key/p12/pfx/jks`, `credentials`/`secrets`/`tokens`,
   `.opencode-backup-token`, `hosts.yml`; heavy excluídos; *state-only*; não copia `.git`.
-- **backup-drive `core.redact`**: scrub `Authorization`,`Bearer`,`token|secret|password|api_key`,
-  `AKIA…`, PEM, `gh…_`,`xox…`; redige valores de `BACKUP_TOKEN`,`API_TOKEN`,`REDIS_URL`,
-  `RCLONE_CONFIG_DRIVE_*`,`AWS_*`; segredos só por env; sem `rclone.conf`; nunca loga env.
+- **redação (scripts de backup)**: `workspace-backup.mjs` redige padrões de
+  segredo conhecidos (ver bullet de `workspace-backup.mjs` acima); segredos só
+  por env; nunca logar valores de env.
 - **panel**: `BACKUP_TOKEN`/senha nunca no HTML/JS; backend; HMAC `compare_digest`; CSRF
   `X-Requested-With`; headers seguros; `Secure` cookie; QR só http/https.
   `PANEL_TRUST_X_FORWARDED_FOR=1` só atrás de proxy conhecido (Railway edge);
@@ -58,8 +56,8 @@ bridge/poller), `INTERNAL_TOKEN`, `SALES_API_TOKEN`, `PANEL_SALES_TOKEN`,
   (20 msgs / 7 dias por padrão).
 - **panel (sales)**: `SALES_API_TOKEN` só no servidor (fallback `BACKUP_TOKEN`).
   `SALES_DB_PATH` é lido localmente quando o arquivo existe; senão o painel faz
-  proxy para `SALES_API_URL` (default de código ainda aponta para o legado
-  `backup-drive` — no default 6, apontar para `http://bridge:8080`).
+  proxy para `SALES_API_URL` (default de código `http://bridge:8080`; no perfil
+  de referência, apontar explicitamente para a URL privada do bridge).
 - **browser + painel**: CDP `:9223` só rede privada; exige `X-CDP-Token` == `CDP_TOKEN`
   (o painel envia o mesmo valor); `__CDP_TOKEN__` placeholder renderizado em runtime; sem
   segredo no template; sem
@@ -106,8 +104,8 @@ reiniciar → revogar o antigo. Nunca commitar valores novos no repo.
   do bridge/poller.
 - **`CDP_TOKEN`/`BROWSER_CDP_TOKEN`**: os dois lados juntos (browser + painel).
 - `BACKUP_TOKEN`, OAuth OpenCode, `PANEL_SECRET` (invalida todas as sessões do painel),
-  `PANEL_PASSWORD`, senha Google/X, `RCLONE_CONFIG_DRIVE_*`, `API_TOKEN`,
-  `REDIS_URL` (legado), `gh`, SSH, AWS/EC2 de `distributed-config` (não copiado).
+  `PANEL_PASSWORD`, senha Google/X,
+  `gh`, SSH, AWS/EC2 de `distributed-config` (não copiado).
   `service.json` regenerar; não commitar. Limpeza local de segredos/logs; 600/700.
   MCPs duplicados restart controlado fora de atividade.
 
@@ -117,11 +115,12 @@ reiniciar → revogar o antigo. Nunca commitar valores novos no repo.
 - `BROWSER_PASSWORD` nunca é renderizada pelo painel (só leitura server-side); o card
   mostra apenas "configurada no Railway (não exibida)". Recuperar o valor pelo console
   do Railway; nunca commitar.
-- `RCLONE_CONFIG_DRIVE_TOKEN` JSON secreto; não imprimir; não commitar.
+- Módulos legados/pessoais do mantenedor não fazem parte deste repo público;
+  credenciais de arquivamento off-host são do operador e ficam fora dele.
 - O registry `/link` guarda o endereço durável do servidor; códigos de pareamento
   `/auth/connect/<code>` são one-time, expiram ~5min e não substituem o endereço.
   `?token=` no `/link?redirect=1` do registry expõe `BACKUP_TOKEN` em query/logs;
   preferir header `Bearer`. No bridge, `?token=` é rejeitado (Bearer-only). Não commitar.
 - `workspace-backup` redige padrões conhecidos mas não garante ausência de segredos em
   patches/untracked; revisar; não restaurar cegamente. `distributed-config` excluído.
-- Sem `API_TOKEN`, `POST /api/tasks/...` → 503. Sem `BACKUP_TOKEN`, serviços não sobem.
+- Sem `BACKUP_TOKEN`, serviços não sobem. Sem `INTERNAL_TOKEN`, o bridge não sobe.

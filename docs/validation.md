@@ -1,9 +1,8 @@
 # Validation
 
-One canonical, reproducible check block for the default profile
-(`panel` + `bridge`, plus the default Node scripts). Run it locally; GitHub
-CI is intentionally not included (a separate Railway-hosted CI/CD project
-is the intended runner). See [CONTRIBUTING.md](../CONTRIBUTING.md) for how
+One canonical, reproducible check block for this repo
+(`panel` + `bridge`, plus the Node scripts). Run it locally; there is no
+CI in this repository. See [CONTRIBUTING.md](../CONTRIBUTING.md) for how
 to contribute.
 
 ## Prerequisites
@@ -11,8 +10,8 @@ to contribute.
 - Python 3.12 (`python3` on `PATH`; override with `PYTHON=...`)
 - Node 20 (`node` on `PATH`)
 - git
-- Optional locally: `gitleaks` (CI installs a pinned version; when it is
-  absent the local run skips the secret scan and says so)
+- Optional locally: `gitleaks` (when it is absent the local run skips the
+  secret scan and says so)
 
 On Debian/Ubuntu, if venv creation fails, install the venv support
 package first (e.g. `sudo apt install python3-venv python3-pip`).
@@ -56,9 +55,5 @@ so running the script does not dirty the tree.
 
 ## Scope
 
-This block covers the default profile only. Legacy/optional components
-(`backup-drive`, `gateway`, `telegram-bot`, `session-bridge`) keep their
-own suites and are not part of the canonical block; run those separately
-when working on them. GitHub CI is intentionally not included; run
-`scripts/check.sh` locally (a separate Railway-hosted CI/CD project is the
-intended runner).
+This block covers everything in this public repo. Run
+`scripts/check.sh` locally; there is no CI here.

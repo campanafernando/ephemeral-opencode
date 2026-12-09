@@ -86,8 +86,8 @@ openssl rand -hex 32       # repeat per secret; store values in the host secret 
 3. Attach the persistent volumes before first boot and set each service's
    envs from [.env.example](.env.example) (bridge/Postgres/poller names are
    in its bridge section; the panel's sales/CDP names are in its panel
-   section). For the default shape the panel must set
-   `SALES_API_URL=http://bridge:8080` explicitly.
+   section). On the reference profile, set the panel's
+   `SALES_API_URL` to the bridge's private URL explicitly.
 4. First boot of `opencode` restores the latest snapshot (empty volume:
    starts fresh), removes any tunnel identity artifact, and marks the
    migration done; later boots skip the restore.
@@ -104,21 +104,13 @@ openssl rand -hex 32       # repeat per secret; store values in the host secret 
 There is no compose file and no one-click install: each platform maps the
 build contexts, volumes, and envs itself, per [docs/deploy.md](docs/deploy.md).
 
-## Optional legacy profile (migration only)
+## Scope
 
-The simplified 6-service path above is the default. The repository still
-contains the previous mesh for migration and reference; it is **not**
-required for a new deployment:
-
-| Component | Why it is optional |
-|---|---|
-| `backup-drive/`, `backup-redis` | Legacy Celery/Redis archive + alert provider; replaced by the thin bridge/outbox and state-only backups |
-| `telegram-bot/` | Legacy long-polling bot service; replaced by the bridge + one `python -m app.poller` per token |
-| `gateway/`, `session-bridge/` | Legacy gateway planes and read-only sidecar; bridge owns the new bot/session contracts |
-
-A legacy-inclusive profile is documented in [docs/deploy.md](docs/deploy.md)
-for migrating an existing deployment. New installs should start with the
-6-service shape and skip Celery/Redis.
+This public snapshot contains only the 6-service default above. Legacy and
+operator-specific modules from the maintainer's private deployment (an
+earlier Celery/Redis archive profile and other operator-specific automation)
+are **not included here**; they live in the operator's private workspace.
+New installs use the 6-service shape and need no Celery or Redis.
 
 ## Operations
 
@@ -151,11 +143,8 @@ bash scripts/check.sh
 
 `docs/validation.md` is the single source of truth (compileall, per-service
 venvs/pytest, per-file `node --check`, gitleaks when available,
-`git diff --check`). GitHub CI is intentionally not included; run the script
-locally (a separate Railway-hosted CI/CD project is the intended runner).
-Legacy modules
-(`backup-drive`, `telegram-bot`, `gateway`, `session-bridge`) keep their own
-suites when that profile is used — do not add them to the default block.
+`git diff --check`). There is no CI in this repository; run the script
+locally.
 
 ## More
 
@@ -166,7 +155,3 @@ suites when that profile is used — do not add them to the default block.
 - [docs/security.md](docs/security.md) — secrets, sanitization, permissions.
 - [docs/cost.md](docs/cost.md) — sizing and cost caps.
 - [HANDOFF.md](HANDOFF.md) — generic handoff template.
-- Legacy detail: [docs/gateway.md](docs/gateway.md),
-  [docs/session-bridge.md](docs/session-bridge.md),
-  [docs/telegram-multibot.md](docs/telegram-multibot.md),
-  [backup-drive/README.md](backup-drive/README.md).

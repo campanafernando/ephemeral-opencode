@@ -16,8 +16,11 @@ Provide a replicable recipe for a persistent remote OpenCode instance:
 - a thin bridge API (`bridge/`: notify/outbox, bot session prompt/wait,
   sales summary over Postgres) with Telegram polling as separate
   `python -m app.poller` processes, one per bot token — the API never
-  starts the poller, and bot cutover is one token at a time;
-- optional legacy modules for migration (see the README's legacy profile).
+  starts the poller, and bot cutover is one token at a time.
+
+Legacy and operator-specific modules from the maintainer's private
+deployment are not part of this repository; they live in the operator's
+private workspace.
 
 This repository is the recipe. Real values and instance state live in the
 deployment's secret store/private workspace, never in version control.
@@ -26,21 +29,16 @@ deployment's secret store/private workspace, never in version control.
 
 | Service | Build context | Role |
 |---|---|---|
-| `opencode` | `opencode/` | OpenCode server, MCPs, backup/link helpers, optional session sidecar |
+| `opencode` | `opencode/` | OpenCode server, MCPs, backup/link helpers |
 | `opencode-backup` | `backup/` | Snapshots, link registry, artifacts, workspace state |
 | `opencode-panel` | `panel/` | Login, pairing link/QR, status, browser card |
 | `browser` | `browser/` | Headed Chromium, web UI, private CDP proxy |
 | `bridge` | `bridge/` | Thin API over Postgres (notify/outbox, bots, sales); poller is separate `python -m app.poller` processes, one per token |
-| `postgres` | managed/managed image | Bridge database (bots, sessions, offsets, sales, outbox) |
-| `backup-drive` | `backup-drive/` | Optional legacy archive service (FastAPI + Celery + rclone) |
-| `telegram-bot` | `telegram-bot/` | Optional legacy chat bridge (long polling, read-only by default) |
-| `backup-redis` | Redis image | Optional legacy Celery broker |
+| `postgres` | host-managed Postgres | Bridge database (bots, sessions, offsets, sales, outbox) |
 
-The default profile is 6 services (`opencode`, `bridge`, Postgres,
-`opencode-backup`, `opencode-panel`, `browser`). The `backup-drive`,
-`backup-redis`, `telegram-bot`, `gateway` and `session-bridge` modules are
-kept for migration/reference only; a new install does not need Celery or
-Redis.
+The profile is 6 services (`opencode`, `bridge`, Postgres,
+`opencode-backup`, `opencode-panel`, `browser`); a new install does not
+need Celery or Redis.
 
 Services discover each other through env-configured URLs on a private
 network. Public exposure is limited to the panel, the browser web UI, and
@@ -53,8 +51,6 @@ the helper/OpenCode endpoint where needed for pairing. See
 - Current design: `docs/architecture.md`.
 - Deployment/replication: `docs/deploy.md`.
 - Secrets and sanitization rules: `docs/security.md`.
-- Gateway contract: `docs/gateway.md`, `docs/gateway-api-celery.md`.
-- Session sidecar: `docs/session-bridge.md`.
 - Agent rules: `AGENTS.md`.
 
 ## 4. Repository layout
@@ -64,13 +60,9 @@ opencode/       Dockerfile, boot script, default config
 panel/          FastAPI app, requirements, Dockerfile
 browser/        Dockerfile, CDP proxy template, service definitions
 backup/         Node server, package manifest, Dockerfile
-backup-drive/   FastAPI + Celery + rclone; tests
 bridge/         Thin FastAPI/Postgres API + Telegram poller (app.poller); tests
-telegram-bot/   Chat bot service; tests
-gateway/        Bridge-neutral Python library (see docs/gateway.md)
-session-bridge/ Read-only Node sidecar (see docs/session-bridge.md)
 scripts/        Backup/restore/workspace/watchdog/link helpers
-docs/           Architecture, deploy, security, cost, gateway, session-bridge
+docs/           Architecture, deploy, security, cost, validation
 .env.example    Placeholder variable names (NOT secrets)
 HANDOFF.md      This generic template
 ```
@@ -96,12 +88,9 @@ Default profile (6 services — bridge/Postgres/poller first):
   `BROWSER_CDP_TOKEN`)
 - `BROWSER_PASSWORD`
 
-Legacy profile (optional, migration only):
+Reference-profile extras (only when using the Railway reference profile):
 
 - `RAILWAY_API_TOKEN`
-- `API_TOKEN`
-- `REDIS_URL`
-- `RCLONE_CONFIG_DRIVE_TOKEN`, `RCLONE_CONFIG_DRIVE_CLIENT_SECRET`
 - The OpenCode OAuth token, the `gh` CLI token, and SSH keys
 
 Use `.env.example` with placeholders. Do not copy a configured instance's
@@ -114,8 +103,7 @@ Run the canonical validation block in `README.md` (§ Validation) from a
 clean clone before committing — it is the single source of truth
 (`compileall` over the Python dirs, per-service venvs for the `panel` and
 `bridge` test suites, a `node --check` loop over every JS file, a secret
-scan, `git diff --check`). Legacy suites run only when the legacy profile
-is used. Review the staged diff as well.
+scan, `git diff --check`). Review the staged diff as well.
 
 ## 7. Operating rules
 

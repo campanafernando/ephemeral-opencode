@@ -44,7 +44,7 @@ PANEL_SECRET = os.getenv("PANEL_SECRET", "")
 
 BACKUP_TOKEN = os.getenv("BACKUP_TOKEN", "").strip()
 SALES_API_URL = (
-    os.getenv("SALES_API_URL") or "http://backup-drive:8080"
+    os.getenv("SALES_API_URL") or "http://bridge:8080"
 ).rstrip("/")
 SALES_API_TOKEN = os.getenv("SALES_API_TOKEN", "").strip() or BACKUP_TOKEN
 # Neutral defaults use bare Docker service names; the Railway reference profile sets
@@ -670,7 +670,7 @@ async def fetch_current() -> dict[str, Any]:
 
 
 async def fetch_sales_summary() -> dict[str, Any] | None:
-    """Read the sales aggregate from backup-drive (shared volume is per service)."""
+    """Read the sales aggregate from the bridge sales API (SALES_API_URL)."""
     headers = (
         {"Authorization": f"Bearer {SALES_API_TOKEN}"} if SALES_API_TOKEN else {}
     )
@@ -2013,8 +2013,8 @@ async def api_sales_summary(request: Request):
 
     db_path = os.getenv("SALES_DB_PATH", "/data/sales.db")
     if not db_path or db_path == ":memory:" or not os.path.exists(db_path):
-        # Production topology: the ledger volume belongs to the backup-drive
-        # service; this panel cannot mount it, so proxy the aggregate.
+        # The sales ledger lives behind the bridge API; this panel does not
+        # own that Postgres, so proxy the aggregate.
         proxied = await fetch_sales_summary()
         if proxied is not None:
             return JSONResponse({**proxied, "reachable": True})

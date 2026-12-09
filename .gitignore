@@ -112,10 +112,6 @@ Thumbs.db
 
 # ---- whitelabel / keep-local (added 2026-12-09) ----
 .local-whitelabel-backup/
-telegram-bot/bots.local/
-tools/graph/tasks.json
-tools/graph/out/
-tools/graph/run/
 scripts/deploy/*-status.json
 scripts/deploy/oc-deploy-state/
 scripts/deploy/link-bundles/

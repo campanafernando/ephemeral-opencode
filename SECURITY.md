@@ -16,7 +16,7 @@ references only, never the values).
 ## Scope and expectations
 
 - This repository is a deployment recipe. Real values live in the host
-  secret store / CI secrets and must never be committed (see
+  secret store and must never be committed (see
   `.env.example` and `docs/security.md`).
 - Placeholder values in `.env.example`, documentation, and test fixtures
   are intentionally fake and must stay obviously fake.
