@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Canonical validation for the default profile (panel + bridge).
-# Mirrored by CI (.github/workflows/ci.yml); documented in docs/validation.md.
+# Mirrored by the CI template (docs/ci-workflow.yml); documented in docs/validation.md.
 # Steps: compileall -> pytest (per-service venvs) -> node --check loop ->
 # gitleaks (if installed) -> git diff --check.
 set -euo pipefail
