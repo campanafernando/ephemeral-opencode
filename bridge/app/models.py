@@ -28,6 +28,23 @@ class SessionResolveRequest(BaseModel):
     directory: str | None = Field(default=None, max_length=500)
 
 
+class SaleEventRequest(BaseModel):
+    """Pre-normalized sale pushed by a trusted internal caller.
+
+    ``platform`` must be one of ``app.sales.PLATFORMS`` (checked in the
+    handler). Extra fields (e.g. a stray ``buyer_email``) are ignored by
+    pydantic and never stored.
+    """
+
+    platform: str = Field(min_length=1, max_length=40)
+    event_id: str = Field(min_length=1, max_length=200)
+    product: str = Field(default="", max_length=1000)
+    amount_cents: int = 0
+    currency: str = Field(default="BRL", max_length=10)
+    status: str = Field(default="approved", max_length=40)
+    utm: dict[str, Any] = Field(default_factory=dict)
+
+
 class PromptRequest(BaseModel):
     text: str = Field(min_length=1, max_length=100_000)
     message_id: str | None = Field(default=None, max_length=100)

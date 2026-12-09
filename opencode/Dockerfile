@@ -21,6 +21,10 @@ RUN npm install -g @opencode/cli@2.4.6 @railway/cli@5.79.0 @opencode/browse@0.3.
 
 COPY boot.sh /usr/local/bin/opencode-boot
 COPY opencode.default.json /etc/opencode/opencode.json
+# Lean profile config (P1): shipped but unused unless OPENCODE_LEAN_PROFILE=1
+# at runtime. The 3 GB memory guardrail is a host-dashboard cap, not a build
+# or runtime setting of this image.
+COPY opencode.lean.json /etc/opencode/opencode.lean.json
 RUN chmod +x /usr/local/bin/opencode-boot
 
 ENV NODE_ENV=production

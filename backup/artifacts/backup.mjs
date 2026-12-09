@@ -18,7 +18,10 @@ const TOKEN_FILE = "/root/.opencode-backup-token";
 const BACKUP_URL = process.env.BACKUP_URL || "http://opencode-backup:8080";
 const TOKEN = process.env.BACKUP_TOKEN || (fs.existsSync(TOKEN_FILE) ? fs.readFileSync(TOKEN_FILE, "utf8").trim() : "");
 const LOG = path.join(DATA, "log", "backup.log");
-const KEEP_LOCAL = 1;
+// Local copies kept for fast restore. Default 1 (unchanged); the lean
+// profile exports OPENCODE_BACKUP_KEEP_LOCAL=3 at boot.
+const _keepLocal = Number(process.env.OPENCODE_BACKUP_KEEP_LOCAL || 1);
+const KEEP_LOCAL = Number.isFinite(_keepLocal) && _keepLocal >= 1 ? Math.floor(_keepLocal) : 1;
 
 function log(line) {
   const msg = `[${new Date().toISOString()}] ${line}`;
@@ -41,6 +44,12 @@ function copyIfExists(src, dest) {
 }
 
 async function ensureLinkHelper() {
+  // Off-switch for the panel-removal window only (pairing then goes through
+  // `opencode pair` / the wrapper). Lean alone does not set this flag.
+  if (process.env.OPENCODE_DISABLE_LINK_HELPER === "1") {
+    log("link-helper disabled by OPENCODE_DISABLE_LINK_HELPER=1");
+    return;
+  }
   const helper = path.join(DATA, "link-helper.mjs");
   if (!fs.existsSync(helper)) {
     try {

@@ -1,10 +1,28 @@
 #!/bin/bash
 # Conservative watchdog: never restarts a server that still reports healthy.
+# Default probe spawns the full CLI every 20s. Lean profile
+# (OPENCODE_LEAN_PROFILE=1) probes the loopback HTTP API with curl every 60s
+# instead — same failure semantics, no CLI process per probe. The port comes
+# from OPENCODE_SERVER_PORT (default 49374, the verified loopback port);
+# confirm it from `opencode service status` before enabling lean.
 LOG=/root/.local/share/opencode/log/watchdog.log
 mkdir -p "$(dirname "$LOG")"
 fails=0
+LEAN="${OPENCODE_LEAN_PROFILE:-0}"
+PORT="${OPENCODE_SERVER_PORT:-49374}"
+INTERVAL=20
+[ "$LEAN" = "1" ] && INTERVAL=60
+
+probe() {
+  if [ "$LEAN" = "1" ]; then
+    curl -fsS -m 5 "http://127.0.0.1:${PORT}/api/info" >/dev/null 2>&1
+  else
+    timeout 10 opencode api get /api/info >/dev/null 2>&1
+  fi
+}
+
 while true; do
-  if timeout 10 opencode api get /api/info >/dev/null 2>&1; then
+  if probe; then
     fails=0
   else
     fails=$((fails + 1))
@@ -21,5 +39,5 @@ while true; do
       fails=0
     fi
   fi
-  sleep 20
+  sleep "$INTERVAL"
 done

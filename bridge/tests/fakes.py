@@ -38,6 +38,7 @@ class FakeStore:
         self.outbox: dict[str, dict[str, Any]] = {}
         self.idem: dict[tuple[str, str], dict[str, Any]] = {}
         self.sales = sales or []
+        self.sale_events: dict[tuple[str, str], dict[str, Any]] = {}
         self.pg_ok = True
         self._next_alert = 1
 
@@ -165,10 +166,48 @@ class FakeStore:
         return alert_id, False
 
     # sales ---------------------------------------------------------------
+    async def record_sale(self, normalized: dict[str, Any]) -> str:
+        """Mirror PostgresStore semantics: inserted / duplicate / refunded-update."""
+        platform = str(normalized.get("platform") or "").strip().lower()
+        event_id = str(normalized.get("event_id") or "").strip()
+        if not platform or not event_id:
+            raise ValueError("platform and event_id are required")
+        try:
+            amount_cents = int(normalized.get("amount_cents") or 0)
+        except (TypeError, ValueError):
+            amount_cents = 0
+        status = str(normalized.get("status") or "approved")
+        key = (platform, event_id)
+        existing = self.sale_events.get(key)
+        if existing is None:
+            self.sale_events[key] = {
+                "platform": platform,
+                "event_id": event_id,
+                "product": str(normalized.get("product") or ""),
+                "amount_cents": amount_cents,
+                "currency": str(normalized.get("currency") or "BRL"),
+                "status": status,
+                "utm": dict(normalized.get("utm") or {}),
+                "created_at": datetime.now(timezone.utc),
+            }
+            return "inserted"
+        if status == "refunded" and existing["status"] != "refunded":
+            existing["status"] = "refunded"
+            return "updated"
+        return "duplicate"
+
+    def _all_sale_rows(self) -> list[tuple[str, str, int, datetime]]:
+        recorded = [
+            (r["platform"], r["status"], r["amount_cents"], r["created_at"])
+            for r in self.sale_events.values()
+        ]
+        return list(self.sales) + recorded
+
     async def sales_summary(self) -> dict[str, Section]:
+        rows = self._all_sale_rows()
         return {
-            "today": self._agg(_today_rows(self.sales)),
-            "total": self._agg(self.sales),
+            "today": self._agg(_today_rows(rows)),
+            "total": self._agg(rows),
         }
 
     @staticmethod

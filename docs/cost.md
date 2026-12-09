@@ -28,6 +28,43 @@ P1: aplicar no dashboard — usage **soft 15 / hard 20**; `opencode` 1 GB; `brow
 `bridge`/`opencode-backup`/`opencode-panel` 256 MB; poller 128–256 MB; Postgres no
 menor plano que caiba no cap. Limite total ~US$ 20/mês.
 
+## Perfil leve (P1) — faixas por uso, não fatura
+
+Faixas genéricas estimadas com os preços unitários do perfil de referência
+(RAM ~US$ 10/GB-mês · CPU ~US$ 20/vCPU-mês · egress ~US$ 0,05/GB · volume
+~US$ 0,15/GB-mês). Em hosts com outra tabela, vale a fórmula: some
+`RAM média (GB) × 10 + CPU média (vCPU) × 20 + egress público × 0,05`.
+Números abaixo são estimativas de dimensionamento, não medição de nenhuma
+instância.
+
+Onde o custo mora no serviço `opencode` sempre ligado (≈2/3 a 3/4 é RAM):
+
+- Servidor ocioso ~0,9–1,2 GB (piso ~US$ 11–12/mês só do serviço, com CPU
+  baixa, egress pequeno e volume de poucos GB);
+- cada MCP por sessão soma dezenas de MB permanentes — com várias sessões
+  concorrentes são centenas de MB sem ninguém usando. Desligar o MCP da
+  plataforma no perfil leve é o maior corte único;
+- browse MCP + relay residentes custam pouco (dezenas de MB): manter, o
+  browser é a frente principal;
+- watchdog que dispara um processo CLI completo a cada 20 s custa CPU
+  contínua; probe via `curl` a cada 60 s elimina isso;
+- snapshot de DB a cada 15 min gera dezenas de GB/mês de tráfego (em rede
+  privada, em geral não cobrado); a cada 1 h reduz CPU e churn, à custa
+  de RPO pior;
+- sessões pesadas disparam a memória bem acima do ocioso: o cap de ~3 GB
+  do perfil leve é guarda-corpo contra crescimento sem limite, não
+  alocação — sessão que passa do cap morre por OOM.
+
+Só o serviço `opencode`, nas faixas de referência: **P1 leve sempre ligado
+~US$ 12–19/mês**; P2 dormível atrás de gateway fino ~US$ 5,5–9/mês (cold
+start e perda de cron em-processo — projeto futuro, ver
+[opencode/README.md](../opencode/README.md)); P3 sob demanda
+~US$ 3,5–5/mês. O total do projeto depende também do duty do `browser`
+(serviço separado, dormível) e dos demais serviços — some as faixas, não
+copie um total único. Detalhes do perfil e envs:
+[opencode/README.md](../opencode/README.md) e
+[docs/deploy.md](deploy.md) (seção do perfil leve).
+
 ## O que reduz custo
 
 - **Serverless sleep** em `browser` e `opencode-panel` (acorda por requisição); `opencode`

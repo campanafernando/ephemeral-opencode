@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Mapping
+
+from .sales import PLATFORMS, flag_enabled, secret_env_name
 
 MIN_TOKEN_LEN = 32
 
@@ -48,6 +50,9 @@ class Settings:
     bot_history_keep: int = 20
     bot_history_days: int = 7
     prompt_wait_timeout_s: float = 120.0
+    sales_webhook_enabled: bool = False
+    sales_webhook_secrets: dict[str, str] = field(default_factory=dict)
+    sales_notify_bot_slug: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -64,6 +69,12 @@ class Settings:
             value = (value or "").strip()
             if value and value not in tokens:
                 tokens.append(value)
+
+        secrets: dict[str, str] = {}
+        for platform in sorted(PLATFORMS):
+            value = (env.get(secret_env_name(platform)) or "").strip()
+            if value:
+                secrets[platform.upper()] = value
 
         add(internal)
         add(env.get("SALES_API_TOKEN"))
@@ -95,4 +106,7 @@ class Settings:
             bot_history_keep=int(env.get("BOT_HISTORY_KEEP") or "20"),
             bot_history_days=int(env.get("BOT_HISTORY_DAYS") or "7"),
             prompt_wait_timeout_s=float(env.get("PROMPT_WAIT_TIMEOUT_S") or "120"),
+            sales_webhook_enabled=flag_enabled(env.get("SALES_WEBHOOK_ENABLED")),
+            sales_webhook_secrets=secrets,
+            sales_notify_bot_slug=(env.get("SALES_NOTIFY_BOT_SLUG") or "").strip() or None,
         )

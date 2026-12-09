@@ -223,6 +223,40 @@ via env (`PASSWORD`, `CUSTOM_USER`…). `browser-volume` `/config`. Serverless s
 Do not commit `CDP_TOKEN`. (The origin had `X-CDP-Token` required but without enforcement in the proxy;
 the template adds `if ($http_x_cdp_token != "__CDP_TOKEN__") return 403`.)
 
+Two transports share the one Chromium, and they must not be confused:
+
+- **Browse MCP** never uses `:9223`. A pinned browser extension inside Chromium issues
+  `chrome.debugger` per tab and streams results over a relay WebSocket to a relay process in the
+  `opencode` container (loopback `:19988`). Nearly every page tool gates on `chrome.debugger`
+  attaching; the visual desktop is needed only by the human, never by the MCP.
+- **CDP proxy `:9223`** serves Playwright/automation clients only, unchanged by any browser-image
+  variant below.
+
+### L0-safe today, L2 target
+
+The shipped `browser/` image (call it **L0**) is safe but heavy: Selkies + Wayland + a software
+encoder run beside Chromium, and the always-on relay keepalive (extension WebSocket held open)
+plus Chromium background networking can defeat host sleep-when-idle — a sleepable browser can
+stay awake indefinitely with nobody attached. Two L0-safe habits follow, and they are the
+prerequisite for any cheaper profile: (1) treat the relay as **on-demand** — an `ensure` step
+before browser/MCP use starts it (identical to the keep-alive guard
+`scripts/browse-relay-guard.sh`), and an opt-in, idle-gated `park` stops it so the browser can
+sleep, with the guard kept as the one-line fallback; (2) wake the browser over the **private
+network** (connect to the CDP URL and retry `/json/version`, bounded loop) — no public web-UI
+probe, so wake is not pinned to the visual desktop.
+
+The recommended target (**L2**) dissects the desktop stack away without going headless:
+Chromium **headed under Xvfb**, no Selkies/Wayland/encoder, the same `/config` profile volume
+and the same `:9223` CDP proxy, plus `x11vnc`+noVNC started **on demand by the handoff hook**
+(loopback only, auto-stopped when idle) so a human still clears login/captcha/passkey gates in
+the **same tab, same profile**. **Headless is not the default for logged-in sessions**: it
+changes the fingerprint (`HeadlessChrome` UA, software GL) and breaks the human-facing tools
+(`handoff` interaction, `demonstrate`, `show`); it is only worth a throwaway spike for provably
+unattended automation. Cutover is gated G1–G5 (MCP-under-Xvfb, profile/fingerprint, phone
+same-tab unlock, relay-on-demand wake/duty, Playwright+browse concurrency + soak) with the L0
+service kept scaled-to-zero — not deleted — as the rollback. Full matrix, gates and migration:
+[`docs/browser-l2.md`](browser-l2.md) and [`browser/README.md`](../browser/README.md).
+
 ## Bridge — thin API + Telegram poller (`bridge/`)
 
 FastAPI + Postgres + OpenCode proxy; no Celery, no Redis. The service image

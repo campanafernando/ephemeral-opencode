@@ -339,6 +339,67 @@ class PostgresStore:
         return int(existing["id"]), True
 
     # ------------------------------------------------------------------ sales
+    async def record_sale(self, normalized: dict[str, Any]) -> str:
+        """Upsert one sale; return ``inserted`` / ``duplicate`` / ``updated``.
+
+        Faithful to the legacy store: a refund for an existing
+        ``(platform, event_id)`` flips that row's status in place (amount
+        untouched; revenue exclusion happens at summary time) and never
+        inserts a second revenue-bearing row. ``created_at`` defaults to
+        ``now()``; the summary's UTC today boundary reads it unchanged.
+        Only the normalized keys are written — no buyer/PII field exists.
+        """
+        platform = str(normalized.get("platform") or "").strip().lower()
+        event_id = str(normalized.get("event_id") or "").strip()
+        if not platform or not event_id:
+            raise ValueError("platform and event_id are required")
+        try:
+            amount_cents = int(normalized.get("amount_cents") or 0)
+        except (TypeError, ValueError):
+            amount_cents = 0
+        status = str(normalized.get("status") or "approved")
+        utm = normalized.get("utm") if isinstance(normalized.get("utm"), dict) else {}
+
+        async with self._pool.connection() as conn:
+            row = await (
+                await conn.execute(
+                    """
+                    INSERT INTO sales_event
+                        (platform, event_id, product, amount_cents, currency, status, utm)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (platform, event_id) DO NOTHING
+                    RETURNING platform
+                    """,
+                    (
+                        platform,
+                        event_id,
+                        str(normalized.get("product") or ""),
+                        amount_cents,
+                        str(normalized.get("currency") or "BRL"),
+                        status,
+                        Jsonb(utm),
+                    ),
+                )
+            ).fetchone()
+            if row is not None:
+                return "inserted"
+            if status != "refunded":
+                return "duplicate"
+            # Atomic refund flip: only the caller that moves the row out of
+            # a non-refunded status gets a row back (-> "updated").
+            row = await (
+                await conn.execute(
+                    """
+                    UPDATE sales_event SET status = 'refunded'
+                     WHERE platform = %s AND event_id = %s
+                       AND status IS DISTINCT FROM 'refunded'
+                    RETURNING platform
+                    """,
+                    (platform, event_id),
+                )
+            ).fetchone()
+            return "updated" if row is not None else "duplicate"
+
     async def _section(self, conn: Any, where: str) -> Section:
         total = await (
             await conn.execute(

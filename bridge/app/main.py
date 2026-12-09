@@ -26,9 +26,16 @@ from .auth import _bearer, require_internal, require_sales
 from .config import Settings
 from .db import PostgresStore
 from .errors import ApiError
-from .models import NotifyRequest, PromptRequest, SessionResolveRequest
+from .models import NotifyRequest, PromptRequest, SaleEventRequest, SessionResolveRequest
 from .opencode import OpenCodeClient, UpstreamError, session_id_from
-from .sales import build_summary, empty_summary
+from .sales import (
+    PLATFORMS,
+    auth_ok,
+    build_summary,
+    empty_summary,
+    normalize_payload,
+    render_sale_alert,
+)
 
 log = logging.getLogger("bridge")
 
@@ -36,6 +43,7 @@ _SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _MSG = re.compile(r"^msg_[A-Za-z0-9._:-]{1,90}$")
 _DIR = re.compile(r"^/[A-Za-z0-9._/-]{1,499}$")
 _CHAT_KEY = re.compile(r"^[0-9a-f]{40}$")
+MAX_SALES_WEBHOOK_BYTES = 64 * 1024
 
 
 # --------------------------------------------------------------------------- #
@@ -112,6 +120,90 @@ def _require_admin(request: Request) -> None:
             "invalid or missing admin token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+async def _ingest_sale(store: Any, settings: Settings, normalized: dict[str, Any]) -> str:
+    """Record one normalized sale; enqueue the sale alert on insert/update.
+
+    The alert enqueue is best-effort (legacy behaviour: a failed alert
+    never breaks ingestion) and deduped on
+    ``sale:{platform}:{event_id}:{status}``, so a refund alerts once more
+    while an exact replay alerts never. The normalized mapping carries
+    no buyer/PII key by construction.
+    """
+    action = await store.record_sale(normalized)
+    if action in ("inserted", "updated"):
+        try:
+            await store.notify(
+                source="sales",
+                severity="info",
+                title=render_sale_alert(normalized),
+                body="",
+                dedupe_key="sale:%s:%s:%s"
+                % (normalized["platform"], normalized["event_id"], normalized["status"]),
+                bot_slug=settings.sales_notify_bot_slug,
+                payload={
+                    key: value
+                    for key, value in normalized.items()
+                    if key != "buyer_email"
+                },
+            )
+        except Exception as exc:  # noqa: BLE001 - alert must never break ingestion
+            log.warning("sale notify: %s", type(exc).__name__)
+    return action
+
+
+async def _handle_sales_webhook(
+    platform: str, request: Request, settings: Settings, store: Any
+) -> JSONResponse:
+    """Legacy checkout webhook semantics, in legacy order. Never raises 5xx."""
+    plat = str(platform or "").strip().lower()
+    if plat not in PLATFORMS:
+        return JSONResponse(status_code=404, content={"status": "unknown_platform"})
+
+    if not settings.sales_webhook_enabled:
+        return JSONResponse(status_code=200, content={"status": "not_configured"})
+
+    raw = await request.body()
+    if len(raw) > MAX_SALES_WEBHOOK_BYTES:
+        return JSONResponse(status_code=413, content={"status": "too_large"})
+
+    secret = settings.sales_webhook_secrets.get(plat.upper(), "")
+    if not secret:
+        return JSONResponse(status_code=403, content={"status": "not_configured"})
+    if not auth_ok(request.headers, raw, secret):
+        return JSONResponse(status_code=403, content={"status": "invalid_signature"})
+
+    try:
+        payload = json.loads(raw.decode("utf-8")) if raw else None
+    except Exception:  # noqa: BLE001
+        return JSONResponse(status_code=400, content={"status": "invalid_json"})
+    if not isinstance(payload, dict):
+        return JSONResponse(status_code=400, content={"status": "invalid_payload"})
+
+    try:
+        normalized = normalize_payload(plat, payload)
+    except ValueError:
+        return JSONResponse(status_code=400, content={"status": "invalid_payload"})
+
+    action = await _ingest_sale(store, settings, normalized)
+    log.info(
+        "sales webhook platform=%s event_id=%s status=%s amount_cents=%s action=%s",
+        plat,
+        normalized.get("event_id"),
+        normalized.get("status"),
+        normalized.get("amount_cents"),
+        action,
+    )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "status": "duplicate" if action == "duplicate" else "recorded",
+            "action": action,
+            "platform": plat,
+            "event_id": normalized.get("event_id"),
+        },
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -570,6 +662,62 @@ def create_app(
         return {"pollers": pollers}
 
     # -------------------------------------------------------------- sales
+    @app.post("/api/sales/webhook/{platform}")
+    async def sales_webhook(platform: str, request: Request) -> JSONResponse:
+        """Public checkout webhook. Never executes commands, never returns 5xx.
+
+        Flag ``SALES_WEBHOOK_ENABLED`` OFF -> 200 ``{"status": "not_configured"}``.
+        Flag ON + missing per-platform secret -> 403 ``not_configured``;
+        flag ON + invalid secret/signature -> 403 ``invalid_signature``.
+        """
+        try:
+            return await _handle_sales_webhook(
+                platform, request, settings, _store(request)
+            )
+        except Exception as exc:  # noqa: BLE001 - webhook must never 5xx
+            log.warning("sales webhook: %s", type(exc).__name__)
+            return JSONResponse(status_code=200, content={"status": "internal_error"})
+
+    @app.post("/v1/sales/events")
+    async def sales_events(
+        body: SaleEventRequest,
+        request: Request,
+        _: None = Depends(require_internal),
+    ) -> dict[str, Any]:
+        """Internal ingestion of a pre-normalized sale (trusted callers only).
+
+        Same store semantics and alert enqueue as the public webhook, but
+        the payload is already normalized (see ``SaleEventRequest``); this
+        is the dual-write target. It is not gated by
+        ``SALES_WEBHOOK_ENABLED`` — the Bearer token is the gate.
+        """
+        plat = body.platform.strip().lower()
+        if plat not in PLATFORMS:
+            raise ApiError(400, "unknown_platform", "unknown sales platform")
+        currency = body.currency.strip().upper()
+        if len(currency) != 3 or not currency.isalpha():
+            currency = "USD" if plat in {"lemonsqueezy", "etsy", "gumroad"} else "BRL"
+        normalized = {
+            "platform": plat,
+            "event_id": body.event_id.strip(),
+            "product": " ".join(body.product.split())[:200],
+            "amount_cents": body.amount_cents,
+            "currency": currency,
+            "status": body.status.strip().lower()[:40] or "approved",
+            "utm": {
+                str(key).lower(): str(value)[:200]
+                for key, value in body.utm.items()
+                if isinstance(value, (str, int, float)) and not isinstance(value, bool)
+            },
+        }
+        action = await _ingest_sale(_store(request), settings, normalized)
+        return {
+            "status": "duplicate" if action == "duplicate" else "recorded",
+            "action": action,
+            "platform": plat,
+            "event_id": normalized["event_id"],
+        }
+
     @app.get("/api/sales/summary")
     async def sales_summary(
         request: Request,

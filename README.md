@@ -111,6 +111,25 @@ openssl rand -hex 32       # repeat per secret; store values in the host secret 
 There is no compose file and no one-click install: each platform maps the
 build contexts, volumes, and envs itself, per [docs/deploy.md](docs/deploy.md).
 
+## Lightweight deployment profile
+
+The default shape above is the starting point, not the only one. An opt-in
+**lean profile** for the `opencode` service trims the always-on cost without
+changing the service contracts: the per-session host-platform MCP is off
+(use the platform CLI/API when you need it), the browser MCP/relay stays
+resident, the watchdog probes the loopback API with `curl` instead of
+spawning a CLI process, database backups run hourly instead of every
+15 minutes, and a host memory cap guards against unbounded growth. The
+link/pairing helper is only dropped together with the panel (its own flag,
+set in the same window) — never by the lean profile alone.
+
+The profile is env-gated (`OPENCODE_LEAN_PROFILE=1`, default off) and applied
+in a controlled deploy window; with the flag off, behaviour is the default
+above, byte for byte. Details, env names, and rollback:
+[opencode/README.md](opencode/README.md) (core vs optional, P1/P2/P3
+profiles), [docs/deploy.md](docs/deploy.md) (lean steps), and
+[docs/cost.md](docs/cost.md) (usage-based ranges).
+
 ## Scope
 
 This public snapshot contains only the 6-service default above. Legacy and

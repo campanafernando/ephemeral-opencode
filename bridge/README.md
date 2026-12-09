@@ -6,7 +6,22 @@ routes below for the full contract.
 Routes: `/health`, `/ready`, `/v1/notify`, `/v1/bots`, `/v1/bots/{slug}`,
 `/v1/bots/{slug}/session/resolve`, `/v1/bots/{slug}/prompt`,
 `/v1/bots/{slug}/prompt/wait`, `/v1/bots/{slug}/messages`,
-`/v1/admin/status`, `/api/sales/summary`. No Celery, no Redis.
+`/v1/admin/status`, `/api/sales/summary`, `/api/sales/webhook/{platform}`,
+`/v1/sales/events`. No Celery, no Redis.
+
+Sales ingestion: `POST /api/sales/webhook/{platform}` is the public checkout
+webhook (per-platform `X-Sales-Secret` header or HMAC-SHA256 hex in
+`X-Sales-Signature` over the raw body, optional `sha256=` prefix; gated by
+`SALES_WEBHOOK_ENABLED`, off by default, and per-platform
+`<PLATFORM>_WEBHOOK_SECRET` env names — see `.env.example`).
+`POST /v1/sales/events` is the internal Bearer-only twin for trusted
+callers that already hold a normalized sale (`platform`, `event_id`,
+`product`, `amount_cents`, `currency`, `status`, `utm`). Both write to
+`sales_event` on primary key `(platform, event_id)`: first delivery
+inserts, exact replays are `duplicate`, and a refund flips the existing
+row's status in place (`updated`). Inserted/updated sales enqueue a
+notify/outbox alert. Buyer fields are never stored. Full contract,
+gates and rollout: [`docs/bridge-wrapper.md`](../docs/bridge-wrapper.md).
 
 Telegram poller (separate process, one token per `BOT_SLUG`):
 

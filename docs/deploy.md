@@ -193,7 +193,8 @@ with `exec tail -f /dev/null`. **There is no 180s (or any periodic) loop in
   periodic snapshots run only if the operator configures one — host
   cron/systemd or OpenCode automations invoking `scripts/backup.mjs`
   (DB snapshots) and `scripts/workspace-backup.mjs` (workspace state) at
-  the profile's cadence (a typical profile choice: 15m DB / 1h workspace).
+  the profile's cadence (a typical profile choice: 15m DB / 1h workspace;
+  the lean profile below uses 60m DB / 1h workspace).
   A fresh install is not backed up periodically until these entries
   exist; verify new snapshots actually appear in `opencode-backup`.
 - `scripts/bootstrap.sh` rebuilds after a redeploy. `scripts/restore.mjs`
@@ -221,6 +222,58 @@ sizing. Stateful services must be always-on or have carefully managed
 wake/restore behavior (OpenCode state, backup storage, bot polling).
 Sleep/scale-to-zero is a platform optimization for stateless or on-demand
 services, not an architectural requirement.
+
+### Lightweight (lean) profile for `opencode`
+
+An opt-in, always-on trim of the `opencode` service. Service contracts,
+ports, and volumes are unchanged; with the gate off the default behaviour
+above applies byte for byte. Full rationale and rollback:
+[opencode/README.md](../opencode/README.md). Env names (values in the host
+secret store only):
+
+| Name | Lean value | Note |
+|---|---|---|
+| `OPENCODE_LEAN_PROFILE` | `1` | Master gate (default `0`) |
+| `OPENCODE_DISABLE_LINK_HELPER` | leave `0` | Set `1` only in the panel-removal window; pairing then uses `opencode pair` |
+| `OPENCODE_SERVER_PORT` | port from `opencode service status` (default `49374`) | Loopback port for the watchdog curl probe |
+| `OPENCODE_DB_BACKUP_INTERVAL_MIN` | `60` | Operator DB automation cadence under lean |
+| `OPENCODE_BACKUP_KEEP_LOCAL` | `3` | Local backup copies kept |
+| `OPENCODE_LEAN_MEMORY_CAP_GB` | `3` | Host dashboard guardrail, not enforced in-container |
+
+Steps (one controlled window, quiet period — no running prompts):
+
+1. Backup first: confirm a fresh snapshot in `opencode-backup`; record the
+   durable address (`/api/info`) and session count. Run a prune dry-run
+   (`bash scripts/prune-opencode.sh`) and review the retention candidates;
+   do not apply deletions in the same window unless approved separately.
+2. Dry-run the boot plan with the exact target envs:
+   `OPENCODE_LEAN_PROFILE=1 OPENCODE_BOOT_PLAN_ONLY=1 bash opencode/boot.sh`
+   — expect `railway_mcp=disabled`, `browse=resident`,
+   `watchdog=curl60`, `db_backup_min=60`, `memory_cap_gb=3`.
+3. Confirm `OPENCODE_SERVER_PORT` matches the loopback listener reported
+   by `opencode service status`; a wrong port makes every probe fail (the
+   watchdog still will not restart a service that reports running).
+4. Set the envs on the `opencode` service, update the operator DB backup
+   automation from 15m to 60m (workspace stays 1h), and set the ~3 GB
+   dashboard memory cap for this service.
+5. Restart/redeploy only `opencode`, then verify: same durable address and
+   login, session count not lower, browse tools work (relay connected),
+   panel `200` while it exists, watchdog log shows the 60s curl probe, and
+   a manual backup succeeds and appears in `opencode-backup`.
+6. Watch memory through the first heavy sessions: the 3 GB cap is a
+   guardrail — a session spiking past it will OOM. Raise the cap (or size
+   the service up) rather than disabling the watchdog.
+
+Effect on health checks: only the watchdog probe changes (loopback
+`GET /api/info` via curl every 60s; restart only if the service reports
+down after 3 failures). Bridge `/ready`, panel, and backup health
+semantics are unchanged. The browse MCP/relay stays resident in all cases.
+
+Rollback: unset `OPENCODE_LEAN_PROFILE` (and
+`OPENCODE_DISABLE_LINK_HELPER`/`OPENCODE_SERVER_PORT` if set), restore the
+DB automation to 15m if desired, redeploy `opencode`. If the volume config
+must be reverted, copy back the `opencode.json.lean-backup` boot kept next
+to it. Snapshots are profile-independent.
 
 ### Pre-deploy validation (do not start production in tests)
 
@@ -320,8 +373,11 @@ and `opencode-panel` in this profile only.
 ### Caps and post-deploy in this profile
 
 Cap ~US$ 20/month. Suggested memory (P1, set in the dashboard):
-`opencode` 1 GB, `browser` 2 GB, `opencode-backup`/`opencode-panel`/
-`bridge` 256 MB; usage soft 15 / hard 20.
-Sizing rationale: [docs/cost.md](cost.md).
+`opencode` ~1 GB as a starting allocation, `browser` 2 GB,
+`opencode-backup`/`opencode-panel`/`bridge` 256 MB; usage soft 15 /
+hard 20. Under the lean profile a ~3 GB cap acts as the `opencode`
+guardrail instead of a tight allocation: heavy sessions spike well above
+idle and can OOM against a 1 GB cap, so size near measured idle and cap
+the spike. Sizing rationale: [docs/cost.md](cost.md).
 
 Run the post-deploy checks above, plus `railway logs` for service output.
