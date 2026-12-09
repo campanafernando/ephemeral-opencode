@@ -18,6 +18,12 @@ linked operational docs and service READMEs are in Portuguese; where a
 translation lags the code, the code and the env names in `.env.example` /
 `bridge/.env.example` are canonical.
 
+## Branches
+
+`develop` is the integration branch; `main` is the stable/release branch.
+Deploy only from `main` after `bash scripts/check.sh` passes. See
+[docs/branching.md](docs/branching.md).
+
 ## Default shape — 6 services
 
 | Service | Build context | Role | Persistent volume |
