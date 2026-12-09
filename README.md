@@ -21,8 +21,9 @@ translation lags the code, the code and the env names in `.env.example` /
 ## Branches
 
 `develop` is the integration branch; `main` is the stable/release branch.
-Deploy only from `main` after `bash scripts/check.sh` passes. See
-[docs/branching.md](docs/branching.md).
+Deploy only from `main` after `bash scripts/check.sh` passes. The CI is
+zero-cost OpenCode-only: pre-push hook + daily validation. See
+[docs/branching.md](docs/branching.md) and [docs/opencode-ci.md](docs/opencode-ci.md).
 
 ## Default shape — 6 services
 
