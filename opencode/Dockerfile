@@ -1,4 +1,4 @@
-FROM node:22-slim
+FROM node:25-slim
 
 # Router-only image minification is opt-in at build time (default OFF, so a
 # plain build is byte-for-byte the previous behaviour). Build with
