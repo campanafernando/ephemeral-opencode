@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "railway": {
+      "command": ["railway", "mcp", "local"],
+      "enabled": true,
+      "type": "local"
+    }
+  }
+}

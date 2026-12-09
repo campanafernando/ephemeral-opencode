@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "note": "Canary fragment only — merge into a location-local opencode.json to install; never into global config.",
+  "plugins": [
+    {
+      "package": "./tools/graph/plugin/graph-shell-guard",
+      "options": { "metrics": "/tmp/opencode/graph-canary-metrics.jsonl" }
+    }
+  ]
+}

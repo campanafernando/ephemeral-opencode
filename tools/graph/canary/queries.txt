@@ -1,0 +1,80 @@
+## node graphq.mjs search telegram config --limit 5  (exit 0, 665 bytes)
+#id	kind	label	where
+file:ephemeral-opencode:telegram-bot/config.py	file	telegram-bot/config.py	personal/ephemeral-opencode/telegram-bot/config.py:1
+file:ephemeral-opencode:telegram-bot/tests/test_config.py	file	telegram-bot/tests/test_config.py	personal/ephemeral-opencode/telegram-bot/tests/test_config.py:1
+sym:ephemeral-opencode:telegram-bot/config.py#_int	symbol	_int	personal/ephemeral-opencode/telegram-bot/config.py:73
+sym:ephemeral-opencode:telegram-bot/config.py#_bool	symbol	_bool	personal/ephemeral-opencode/telegram-bot/config.py:93
+sym:ephemeral-opencode:telegram-bot/config.py#_text	symbol	_text	personal/ephemeral-opencode/telegram-bot/config.py:66
+
+## node graphq.mjs node sym:ephemeral-opencode:backup-drive/notifications/telegram.py#TelegramConfig  (exit 0, 254 bytes)
+{"id":"sym:ephemeral-opencode:backup-drive/notifications/telegram.py#TelegramConfig","kind":"symbol","layer":"code","label":"TelegramConfig","path":"personal/ephemeral-opencode/backup-drive/notifications/telegram.py","line":83,"degree":{"in":3,"out":0}}
+
+## node graphq.mjs callers sym:ephemeral-opencode:backup-drive/notifications/telegram.py#TelegramConfig --limit 10  (exit 0, 502 bytes)
+#dir	edge	id	label	where
+in	contains	mod:ephemeral-opencode:backup-drive	backup-drive	docs/vault/ephemeral-opencode-vault/modules/backup-drive.md:1
+in	contains	file:ephemeral-opencode:backup-drive/notifications/telegram.py	backup-drive/notifications/telegram.py	personal/ephemeral-opencode/backup-drive/notifications/telegram.py:1
+in	tests	file:ephemeral-opencode:backup-drive/tests/test_telegram.py	backup-drive/tests/test_telegram.py	personal/ephemeral-opencode/backup-drive/tests/test_telegram.py:1
+
+## node graphq.mjs search panel health --limit 5  (exit 0, 466 bytes)
+#id	kind	label	where
+sym:ephemeral-opencode:panel/app.py#health	symbol	health	personal/ephemeral-opencode/panel/app.py:1656
+sym:ephemeral-opencode:panel/app.py#_safe_health	symbol	_safe_health	personal/ephemeral-opencode/panel/app.py:581
+sym:ephemeral-opencode:panel/app.py#fetch_health	symbol	fetch_health	personal/ephemeral-opencode/panel/app.py:508
+route:ephemeral-opencode:panel/app.py#GET /health	route	GET /health	personal/ephemeral-opencode/panel/app.py:1655
+
+## node graphq.mjs neighbors route:ephemeral-opencode:panel/app.py#GET /health --limit 10  (exit 0, 340 bytes)
+#dir	edge	id	label	where
+in	contains	mod:ephemeral-opencode:panel	panel	docs/vault/ephemeral-opencode-vault/modules/panel.md:1
+in	contains	file:ephemeral-opencode:panel/app.py	panel/app.py	personal/ephemeral-opencode/panel/app.py:1
+out	handles	sym:ephemeral-opencode:panel/app.py#health	health	personal/ephemeral-opencode/panel/app.py:1656
+
+## node graphq.mjs search gateway --kind route --limit 8  (exit 0, 1167 bytes)
+#id	kind	label	where
+route:ephemeral-opencode:backup-drive/gateway_api.py#GET /jobs	route	GET /jobs	personal/ephemeral-opencode/backup-drive/gateway_api.py:847
+route:ephemeral-opencode:backup-drive/gateway_api.py#POST /jobs	route	POST /jobs	personal/ephemeral-opencode/backup-drive/gateway_api.py:671
+route:ephemeral-opencode:backup-drive/gateway_api.py#GET /events	route	GET /events	personal/ephemeral-opencode/backup-drive/gateway_api.py:882
+route:ephemeral-opencode:backup-drive/gateway_api.py#GET /fronts	route	GET /fronts	personal/ephemeral-opencode/backup-drive/gateway_api.py:563
+route:ephemeral-opencode:backup-drive/gateway_api.py#GET /health	route	GET /health	personal/ephemeral-opencode/backup-drive/gateway_api.py:416
+route:ephemeral-opencode:backup-drive/gateway_api.py#GET /status	route	GET /status	personal/ephemeral-opencode/backup-drive/gateway_api.py:542
+route:ephemeral-opencode:backup-drive/gateway_api.py#GET /projects	route	GET /projects	personal/ephemeral-opencode/backup-drive/gateway_api.py:572
+route:ephemeral-opencode:backup-drive/gateway_api.py#GET /sessions	route	GET /sessions	personal/ephemeral-opencode/backup-drive/gateway_api.py:618
+
+## node graphq.mjs search backup prune --limit 5  (exit 0, 21 bytes)
+#id	kind	label	where
+
+## node graphq.mjs search prune --limit 5  (exit 0, 21 bytes)
+#id	kind	label	where
+
+## node graphq.mjs path sym:ephemeral-opencode:backup-drive/notifications/telegram.py#TelegramConfig sym:ephemeral-opencode:backup-drive/notifications/factory.py#telegram_configured  (exit 0, 290 bytes)
+#mode structural
+#dir	edge	from	to
+in	contains	sym:ephemeral-opencode:backup-drive/notifications/telegram.py#TelegramConfig	mod:ephemeral-opencode:backup-drive
+out	contains	mod:ephemeral-opencode:backup-drive	sym:ephemeral-opencode:backup-drive/notifications/factory.py#telegram_configured
+
+## node graphq.mjs read sym:ephemeral-opencode:backup-drive/notifications/telegram.py#TelegramConfig --radius 3  (exit 0, 269 bytes)
+# personal/ephemeral-opencode/backup-drive/notifications/telegram.py:80-86
+    80
+    81
+    82  @dataclass(frozen=True)
+    83  class TelegramConfig:
+    84      """Configuration for the Telegram Bot API.  Contains secrets."""
+    85
+    86      token: str = ""
+
+## node graphq.mjs search telegram --kind file --limit 3  (exit 0, 378 bytes)
+#id	kind	label	where
+file:ephemeral-opencode:telegram-bot/app.py	file	telegram-bot/app.py	personal/ephemeral-opencode/telegram-bot/app.py:1
+file:ephemeral-opencode:telegram-bot/llm.py	file	telegram-bot/llm.py	personal/ephemeral-opencode/telegram-bot/llm.py:1
+file:ephemeral-opencode:telegram-bot/ops.py	file	telegram-bot/ops.py	personal/ephemeral-opencode/telegram-bot/ops.py:1
+
+## node graphq.mjs tasks  (exit 0, 549 bytes)
+#name	approval	admin	readonly	timeout_ms	cwd	description
+test	-	-	yes	300000	personal/ephemeral-opencode	Run graph tool tests
+lint	-	-	yes	60000	personal/ephemeral-opencode	Syntax-check graphq and its libs
+graph-refresh	-	-	no	600000	personal/ephemeral-opencode	Rebuild tools/graph/out from the tracked ref; never touches the vault
+backup-status	-	-	yes	15000	.	List the newest local OpenCode backup; metadata only
+deploy-opencode	yes	yes	no	600000	personal/ephemeral-opencode	Image-only Railway redeploy via the repo script; admin + human approval
+
+## node graphq.mjs stale  (exit 0, 76 bytes)
+#repo	graph_ref	local_head	state
+ephemeral-opencode	8c1b497	8c1b497	current

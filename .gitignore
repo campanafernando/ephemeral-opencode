@@ -1,0 +1,130 @@
+# ---- secrets / credentials ----
+.env
+.env.*
+!.env.example
+*.token
+*.pem
+*.key
+*.keystore
+*.p12
+*.pfx
+*.jks
+*.secret
+service.json
+rclone.conf
+hosts.yml
+.netrc
+.npmrc
+.pypirc
+id_rsa*
+id_ed25519*
+*.ppk
+*.kdbx
+.envrc
+.direnv/
+.opencode-backup-token
+*.local.sh
+*.credentials
+credentials.json
+secrets.json
+secrets.yml
+secrets.yaml
+
+# ---- generated / runtime ----
+node_modules/
+__pycache__/
+*.py[cod]
+*.pyc
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+htmlcov/
+*.egg-info/
+*.egg
+dist/
+build/
+.next/
+.turbo/
+.cache/
+
+# ---- databases / state ----
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+opencode.db
+opencode.db-wal
+opencode.db-shm
+
+# ---- backups / artifacts ----
+backups/
+snapshots/
+artifacts/
+*.tar.gz
+*.tgz
+*.snapshot
+*.gz
+
+# ---- browser automation artifacts ----
+.playwright-mcp/
+
+# ---- logs ----
+*.log
+log/
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ---- git ----
+.git/
+# do not ignore .gitignore itself
+
+# ---- sensitive artifacts (whitelabel hardening) ----
+*.pdf
+*.sqlite3-wal
+*.sqlite-wal
+*.dump
+*.sql
+!bridge/schema.sql
+*.har
+*service*account*.json
+.env.mcp
+
+# ---- whitelabel / keep-local (added 2026-12-09) ----
+.local-whitelabel-backup/
+telegram-bot/bots.local/
+tools/graph/tasks.json
+tools/graph/out/
+tools/graph/run/
+scripts/deploy/*-status.json
+scripts/deploy/oc-deploy-state/
+scripts/deploy/link-bundles/
+oc-deploy-state/
+link-bundles/
+docs/vault/graph.json
+docs/vault/graph.tsv
+
+# local artifacts
+scripts/session-hygiene.log
+
+# local instance docs/artifacts (never publish)
+build/
+docs/restructure-2026-12-09/
+.local-whitelabel-backup/

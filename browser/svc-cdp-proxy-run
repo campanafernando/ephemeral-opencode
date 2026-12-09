@@ -1,0 +1,44 @@
+#!/bin/bash
+# Render the CDP token/host placeholders from env (never logged),
+# then start nginx. __CDP_TOKEN__ and __CDP_HOST__ stay literal in the repo.
+set -eu
+
+CONF=/etc/nginx/cdp-proxy.conf
+TEMPLATE=/etc/nginx/cdp-proxy.conf.template
+
+# Keep a pristine template copy so restarts re-render from scratch.
+if [ ! -f "$TEMPLATE" ]; then
+    cp "$CONF" "$TEMPLATE"
+fi
+
+# Railway/s6 can publish the token env file a few seconds after this service
+# starts. Wait for it instead of rendering an empty token into nginx.conf.
+TOKEN=""
+i=0
+while [ -z "$TOKEN" ] && [ "$i" -lt 60 ]; do
+    TOKEN="${CDP_TOKEN:-${BROWSER_CDP_TOKEN:-}}"
+    if [ -z "$TOKEN" ] && [ -f /run/s6/container_environment/CDP_TOKEN ]; then
+        TOKEN="$(cat /run/s6/container_environment/CDP_TOKEN)"
+    fi
+    [ -n "$TOKEN" ] && break
+    i=$((i + 1))
+    sleep 2
+done
+if [ -z "$TOKEN" ]; then
+    echo "CDP_TOKEN not available after wait" >&2
+    exit 1
+fi
+
+# Host is not a secret; default stays host-neutral for local/non-Railway use.
+# The Railway reference profile sets BROWSER_INTERNAL_HOST to the private browser hostname.
+CDP_HOST="${BROWSER_INTERNAL_HOST:-browser}"
+
+# Escape chars significant to sed replacement.
+ESCAPED_TOKEN=$(printf '%s' "$TOKEN" | sed -e 's/[&|\\]/\\&/g')
+ESCAPED_HOST=$(printf '%s' "$CDP_HOST" | sed -e 's/[&|\\]/\\&/g')
+
+sed -e "s|__CDP_TOKEN__|${ESCAPED_TOKEN}|g" \
+    -e "s|__CDP_HOST__|${ESCAPED_HOST}|g" \
+    "$TEMPLATE" > "$CONF"
+
+exec /usr/sbin/nginx -c "$CONF" -g 'daemon off;'

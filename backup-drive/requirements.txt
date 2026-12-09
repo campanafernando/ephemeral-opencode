@@ -1,0 +1,8 @@
+celery[redis]==5.7.0
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+redis==6.4.0
+# Lazy-imported by browser_runner.py; connects over CDP to the existing browser,
+# so no bundled browser binary is needed in this image.
+playwright==1.65.3
