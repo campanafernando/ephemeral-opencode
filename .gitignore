@@ -66,6 +66,9 @@ opencode.db-shm
 backups/
 snapshots/
 artifacts/
+# keep the backup image seed (idempotent artifacts) in the repo
+!backup/artifacts/
+!backup/artifacts/**
 *.tar.gz
 *.tgz
 *.snapshot

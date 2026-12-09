@@ -1,6 +1,10 @@
 # Session Bridge (P1) — pesquisa e arquitetura
 
-Status: **P1, não implementado no P0**. O P0 usa apenas
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> **Current state (P1b, manual/optional):** `session-bridge/session-bridge.mjs` exists as a standalone **read-only manual process** — it is **not** copied or started by the `opencode` image/`boot.sh`, publishes no `:8788` listener in the default profile (only when an operator runs it manually), and **never creates sessions or sends prompts** (`POST`/`PATCH`/`PUT`/`DELETE` → `403 read_only`). New installs use `bridge/` → OpenCode via `OPENCODE_URL` instead. Sections 3–4 below are the original design proposal: the §4 flags (`SESSION_BRIDGE_ENABLED`, `SESSION_BRIDGE_READ_ONLY`, `SESSION_BRIDGE_ALLOW_PROMPT`, `SESSION_BRIDGE_ALLOW_CREATE`, `SESSION_BRIDGE_URL`, `SESSION_BRIDGE_PROJECT_ALLOWLIST`) are **not implemented** in the code. Implemented envs are `SESSION_BRIDGE_TOKEN` (required, ≥32 chars), `PORT` (default `8788` when run), `SESSION_BRIDGE_TIMEOUT_SECONDS`, `SESSION_BRIDGE_LOG_LEVEL`, `SESSION_BRIDGE_TITLE_MAX_CHARS` and `SESSION_BRIDGE_MESSAGE_MAX_CHARS`.
+
+Status: **P1b manual/opcional, read-only** (ver nota acima). O P0 usa apenas
 `gateway/sessions.py::StubSessionAdapter` (metadados read-only, sem rede).
 Este documento registra a pesquisa verificada no runtime local
 **OpenCode v2.4.3** e o desenho recomendado para o sidecar.
@@ -24,9 +28,9 @@ Este documento registra a pesquisa verificada no runtime local
   **reinicia** o servidor. Não usar para “aplicar” o sidecar.
 - Um serviço Railway separado não alcança o loopback. O sidecar precisa rodar
   no mesmo container/namespace do `opencode`.
-- O Dockerfile atual instala `@opencode/cli` sem pin; a API pode mudar entre
-  minors. Recomendação: pinar `@opencode/cli@2.4.3` (ou faixa testada) e fazer
-  feature detection por `GET /api/info.version`.
+- O Dockerfile atual pina `@opencode/cli@2.4.6` (a pesquisa abaixo foi feita
+  na v2.4.3); a API pode mudar entre minors — manter o pin e fazer feature
+  detection por `GET /api/info.version`.
 
 ## 2. Endpoints principais (v2.4.3)
 
@@ -88,6 +92,10 @@ opencode serve --service (127.0.0.1:49374) → sessões canônicas
   read-only/cache e alerta.
 
 ## 4. Flags P1
+
+> Propostas no desenho original — **não implementadas** em
+> `session-bridge/session-bridge.mjs` (ver nota no topo). Não as configure
+> esperando efeito; a tabela registra o contrato pretendido.
 
 | Flag | Default | Efeito |
 |---|---|---|
@@ -154,8 +162,8 @@ Regras de mapeamento:
 
 ## 7. Perguntas abertas
 
-1. Versão exata em produção (Dockerfile sem pin) — confirmar via
-   `GET /api/info.version` antes do P1.
+1. Versão exata em produção — Dockerfile pina `@opencode/cli@2.4.6`; confirmar
+   via `GET /api/info.version` antes de rodar o processo manual.
 2. `service.json` legível no container de produção? Confirmar sem imprimir.
 3. Link-helper `8787` está público? Verificar Railway networking.
 4. `<opencode-service>.railway.internal:8788` funciona sem declarar porta?

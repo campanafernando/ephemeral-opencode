@@ -29,8 +29,9 @@ docs/           arquitetura, deploy, segurança, custo
 
 ## Como validar
 
-- `python -m compileall` nos apps Python.
-- `node --check` nos scripts Node.
-- `pytest` no `backup-drive`.
+- `bash scripts/check.sh` — bloco canônico do default (panel + bridge);
+  ver `docs/validation.md`. CI roda o mesmo script.
+- Legado (`backup-drive`, `gateway`, `telegram-bot`, `session-bridge`):
+  suites próprias quando esse perfil for usado.
 - Secret scan: `gitleaks`, `trufflehog` ou grep pelos padrões conhecidos.
 - Não iniciar serviços de produção durante testes.

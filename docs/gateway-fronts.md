@@ -1,5 +1,9 @@
 # Gateway fronts (multi-bot, multi-domínio)
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> In the default profile the front/bot registry lives in bridge Postgres (`front`/`bot` tables, seeded at deploy) and pollers resolve identity from there; `GET /api/gateway/fronts` on `backup-drive` is the legacy endpoint described below.
+
 Complementa `docs/adr-gateway-winner.md`: o gateway de produção é o **plano B**
 (`backup-drive/gateway_api.py` + store/Redis + Celery). Frente (`front`) é o
 agrupamento de domínio que liga **evento → bot → grupo Telegram → sessão OpenCode**.

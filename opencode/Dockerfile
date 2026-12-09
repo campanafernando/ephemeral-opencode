@@ -2,8 +2,7 @@ FROM node:22-slim
 
 # Router-only image minification is opt-in at build time (default OFF, so a
 # plain build is byte-for-byte the previous behaviour). Build with
-# --build-arg OPENCODE_ROUTER_ONLY=1 only after staging verification; see
-# docs/restructure-2026-12-09/opencode-router-profile.md.
+# --build-arg OPENCODE_ROUTER_ONLY=1 only after staging verification.
 ARG OPENCODE_ROUTER_ONLY=0
 
 RUN apt-get update \

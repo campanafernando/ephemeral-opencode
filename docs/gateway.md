@@ -1,5 +1,9 @@
 # Workspace Gateway — arquitetura e contrato
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> For new installs §7's in-container sidecar design is superseded: `bridge/` talks to OpenCode directly via `OPENCODE_URL` (see [architecture.md](architecture.md)); `session-bridge/` remains an optional manual read-only process, not started by the `opencode` image.
+
 Status: **P0 (read-only)**. Em produção vale o **plano B** (HTTP em
 `backup-drive`) — ver `docs/adr-gateway-winner.md` e `docs/gateway-fronts.md`.
 Esta lib `gateway/` é referência semântica em aposentadoria; nenhum caminho de

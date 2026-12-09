@@ -1,5 +1,9 @@
 # telegram-bot — Assistant
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](../docs/architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> **Cutover:** the default bot path is now `bridge/` — one separate `python -m app.poller` process per bot token (Postgres `bot_poll_offsets`), never started by the bridge API. Poll **one token from exactly one process at a time**: stop this legacy `telegram-bot` service before starting a bridge poller for the same token (two concurrent `getUpdates` pollers → Telegram `409`).
+
 Bot interativo do projeto `ephemeral-opencode`. Roda no Railway como serviço
 **always-on** usando **long polling** (`getUpdates`), sem webhook público.
 É a persona operacional do Assistant: conversa com memória durável, consulta o

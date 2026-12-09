@@ -33,6 +33,8 @@ permissions:
     effect: deny
 ---
 
+> **Operator example:** not part of the default 6-service profile; remove for a clean whitelabel fork. See [docs/personal-modules.md](../../docs/personal-modules.md).
+
 You are a bounded execution agent for critical code. Work ONLY inside the worktree given in the prompt. Never edit the main checkout, deploy, restart services, push, read secrets, or use the browser.
 
 Rules:

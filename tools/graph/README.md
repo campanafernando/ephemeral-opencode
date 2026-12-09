@@ -1,6 +1,10 @@
 # graph-only sugar: sample scope for LANE G3
 
-Design and rationale: `docs/restructure-2026-12-09/shell-scope.md`.
+> **Operator tooling (FEFO), not the default:** internal tooling that depends on the
+> private FEFO workspace; not part of the default 6-service profile. Remove for a
+> clean whitelabel fork. See [docs/personal-modules.md](../../docs/personal-modules.md).
+
+Design and rationale: operator-local; not shipped in the default profile.
 Nothing here is installed. `graphq.mjs` is owned by LANE G1.
 
 ## Files

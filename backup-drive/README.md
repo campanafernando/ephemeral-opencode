@@ -1,5 +1,9 @@
 # backup-drive
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](../docs/architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> Default backup is `backup/` (`opencode-backup`) driven by an **external scheduler** (host cron/systemd or OpenCode automations invoking `scripts/backup.mjs` / `scripts/workspace-backup.mjs`; reference cadence 15m DB / 1h workspace — a profile choice, not shipped code). The Celery beat schedules below (`15 3 * * *` sync, `45 3 * * *` archive) run only if you deploy this legacy service.
+
 Pluggable, **state-only** backup microservice.
 
 Copies workspace state backups (git manifest, diffs, small untracked files,

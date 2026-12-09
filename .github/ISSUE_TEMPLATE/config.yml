@@ -1,0 +1,4 @@
+# Issue form configuration. Keep blank issues enabled so questions that
+# do not fit the bug form can still be opened. No contact links here:
+# the repository URL is filled in by the maintainers when published.
+blank_issues_enabled: true

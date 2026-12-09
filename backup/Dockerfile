@@ -12,6 +12,8 @@ WORKDIR /app
 COPY package.json ./
 COPY server.js ./
 COPY link-payload.js ./
+COPY artifacts ./artifacts
+COPY entrypoint.sh ./entrypoint.sh
 
 # Runtime needs tar/gzip for snapshot packing; ca-certs for TLS.
 RUN apt-get update \
@@ -24,4 +26,4 @@ RUN apt-get update \
 # Railway rejects Dockerfile VOLUME; the service mounts its volume at /data.
 EXPOSE 8080
 
-CMD ["node", "server.js"]
+ENTRYPOINT ["sh", "/app/entrypoint.sh"]

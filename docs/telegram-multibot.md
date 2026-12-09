@@ -1,5 +1,9 @@
 # Telegram multi-bot — um bot por grupo
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> **Cutover (supersedes the recipe below):** the default is `bridge/` + poller — the bot registry lives in Postgres (`front`/`bot` tables) and each token runs as a separate `python -m app.poller` process, not one Railway `telegram-bot` service per group. **One token, one poller at a time:** stop the legacy `telegram-bot` instance (or any other poller) before starting the bridge poller for the same token, otherwise Telegram answers `409 Conflict` on `getUpdates`. The sections below describe the legacy `telegram-bot/` recipe only.
+
 O Assistant deixa de ser um bot único e passa a ser uma **receita de instância**:
 cada grupo Telegram tem seu próprio bot (token BotFather), seu próprio serviço
 Railway (mesma imagem do `telegram-bot/`), seu próprio volume/SQLite, sua

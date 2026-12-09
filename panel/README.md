@@ -18,14 +18,18 @@ ao backup acontece **no servidor**; `BACKUP_TOKEN` nunca aparece no HTML/JS.
 | `PANEL_PASSWORD` | sim | — | Senha do painel. |
 | `PANEL_SECRET` | sim | — | Segredo HMAC da sessão. Gere com `openssl rand -hex 32`. |
 | `BACKUP_TOKEN` | sim | — | Bearer token usado nas chamadas ao backup e ao helper. |
-| `BACKUP_URL` | não | `http://<backup-service>.railway.internal:8080` | Base do serviço de backup. |
-| `HELPER_URL` | não | `http://<opencode-service>.railway.internal:8787` | Primeira tentativa do helper de links. |
+| `BACKUP_URL` | não | `http://opencode-backup:8080` | Base do serviço de backup (nome bare de serviço Docker). |
+| `HELPER_URL` | não | `http://opencode:8787` | Primeira tentativa do helper de links. |
 | `HELPER_PUBLIC_URL` | não | vazio | Fallback do helper (ex.: URL pública) se `HELPER_URL` falhar. |
-| `BROWSER_CDP_URL` | não | `http://<browser-service>.railway.internal:9223` | CDP privado usado só para consultar `/json/version`. |
-| `CDP_TOKEN` / `BROWSER_CDP_TOKEN` | sim para o card Browser | — | Deve ser idêntico ao `CDP_TOKEN` do serviço `browser`; enviado como `X-CDP-Token`. O primeiro nome tem precedência. |
+| `SALES_API_URL` | não | `http://backup-drive:8080` (código) | Proxy do resumo de sales. **No default 6, apontar para `http://bridge:8080`** — o default de código ainda é o legado. |
+| `SALES_API_TOKEN` | não | fallback `BACKUP_TOKEN` | Bearer enviado ao `SALES_API_URL` (só servidor). No bridge, vale também `PANEL_SALES_TOKEN`. |
+| `SALES_DB_PATH` | não | `/data/sales.db` | SQLite local lido quando o arquivo existe; sem arquivo, o painel usa o proxy acima e retorna zeros se ele falhar. |
+| `PANEL_TRUST_X_FORWARDED_FOR` | não | desligado | Só `=1` confia em `X-Forwarded-For` (IP do limiter de login). Usar apenas atrás de proxy conhecido (ex.: edge do Railway); default é o IP do socket. |
+| `BROWSER_CDP_URL` | não | `http://browser:9223` | CDP privado usado só para consultar `/json/version`. |
+| `CDP_TOKEN` / `BROWSER_CDP_TOKEN` | sim para o card Browser | — | Deve ser idêntico ao `CDP_TOKEN` do serviço `browser`; enviado como `X-CDP-Token`. `CDP_TOKEN` tem precedência; `BROWSER_CDP_TOKEN` é o nome de produção. |
 | `BROWSER_PUBLIC_URL` | não | `https://browser.example.com` | Selkies público aberto pelo card Browser. |
 | `BROWSER_USER` | não | `opencode` | Usuário exibido nas instruções de acesso. |
-| `BROWSER_PASSWORD` | não | vazio | Exibida somente no card Browser para o usuário autenticado do painel. |
+| `BROWSER_PASSWORD` | não | vazio | Lida só no servidor e **nunca renderizada**: o card mostra apenas "configurada no Railway (não exibida)". Recuperar o valor pelo console do Railway. |
 | `PORT` | não | `8080` | Usada apenas ao rodar `python app.py`; o Dockerfile fixa 8080. |
 
 O app sobe mesmo sem configuração, mas o login responde 503 até
@@ -85,8 +89,10 @@ railway variables --service opencode-panel \
   --set PANEL_PASSWORD='...' \
   --set PANEL_SECRET="$(openssl rand -hex 32)" \
   --set BACKUP_TOKEN='...' \
-  --set BACKUP_URL='http://<backup-service>.railway.internal:8080' \
-  --set HELPER_URL='http://<opencode-service>.railway.internal:8787'
+  --set BACKUP_URL='http://opencode-backup:8080' \
+  --set HELPER_URL='http://opencode:8787' \
+  --set SALES_API_URL='http://bridge:8080' \
+  --set SALES_API_TOKEN='...'
 
 # 3) Deploy do diretório atual (Dockerfile na raiz).
 railway up --service opencode-panel
@@ -107,14 +113,19 @@ necessário volume.
 | POST | `/api/new-link` | cookie + `X-Requested-With: panel` | Emite código de pareamento one-time (5 min) no helper e devolve URL + `expires_at` + QR; **não** grava o código no registry. |
 | GET | `/api/status` | cookie | `GET {BACKUP_URL}/health` (público no backup). |
 | GET | `/api/browser` | cookie | `GET {BROWSER_CDP_URL}/json/version` com timeout curto; falha retorna 200 com `ok:false`. |
+| GET | `/api/sales/summary` | cookie | Resumo de sales sem PII: lê `SALES_DB_PATH` quando existe; senão proxy `GET {SALES_API_URL}/api/sales/summary` com Bearer. Sem DB/proxy retorna zeros (200). |
 | GET | `/api/qr?url=...` | cookie | PNG do QR (somente `http/https`, até 2048 chars). |
 
 ### Sessão
 
 Cookie `panel_session` = `base64url(payload).base64url(HMAC-SHA256)`, onde
-`payload = CPF|timestamp`. Flags: `HttpOnly`, `SameSite=Lax`, `Secure`,
-`Max-Age=604800` (7 dias). A assinatura e o CPF são comparados com
-`hmac.compare_digest`; timestamps no futuro (>5 min) ou expirados são rejeitados.
+`payload = CPF|issued|nonce` (formato atual; nonce novo a cada login).
+Tokens legados de 2 partes `CPF|issued` (pré-hardening) ainda são aceitos até
+expirarem. O logout revoga o nonce em memória — um restart esquece as
+revogações, então rotacionar `PANEL_SECRET` é o que invalida todas as sessões.
+Flags: `HttpOnly`, `SameSite=Lax`, `Secure`, `Max-Age=604800` (7 dias). A
+assinatura e o CPF são comparados com `hmac.compare_digest`; timestamps no
+futuro (>5 min) ou expirados são rejeitados.
 
 ### Contrato assumido com os serviços
 
@@ -132,12 +143,18 @@ Cookie `panel_session` = `base64url(payload).base64url(HMAC-SHA256)`, onde
   último snapshot em `last_snapshot`, `latest_snapshot`, `last_snapshot_at`,
   `last_backup`, etc.
 
-Ambos os serviços usam `BACKUP_TOKEN` como Bearer (único token previsto nas
-variáveis de ambiente).
+- `GET {SALES_API_URL}/api/sales/summary` (Bearer `SALES_API_TOKEN`, com fallback
+  para `BACKUP_TOKEN`) → agregado de sales sem PII, usado quando `SALES_DB_PATH`
+  não existe localmente. No default 6 esse serviço é o `bridge`, que também aceita
+  `PANEL_SALES_TOKEN` como Bearer.
+
+Backup e helper usam `BACKUP_TOKEN` como Bearer; o resumo de sales usa
+`SALES_API_TOKEN` (fallback `BACKUP_TOKEN`).
 
 ## Segurança
 
 - Token e senha nunca são renderizados no HTML/JS; chamadas externas só no backend.
+  `BROWSER_PASSWORD` idem: nunca exibida — o card diz apenas que está configurada.
 - `POST /api/new-link` exige o header `X-Requested-With: panel` (defesa CSRF
   complementar ao `SameSite=Lax`).
 - Headers: CSP restritiva (self + inline necessário), `X-Content-Type-Options`,

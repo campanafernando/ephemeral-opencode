@@ -1,5 +1,10 @@
 # Personal Ops — arquitetura hexagonal + event-driven
 
+> **Exemplo do operador / legado:** arquitetura do módulo pessoal de jobs
+> (LinkedIn/personal-ops), não parte do default whitelabel de 6 serviços.
+> Remova este doc e os módulos listados em
+> [personal-modules.md](personal-modules.md) para um fork público limpo.
+
 Status: contrato de arquitetura. Implementação incremental; flags OFF.
 
 ## Princípio

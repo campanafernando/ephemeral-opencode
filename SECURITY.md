@@ -26,8 +26,26 @@ references only, never the values).
   endpoints only to the private network, per `docs/security.md`.
 - Per-front/persona business content is keep-local and never part of this repo.
 
+## Branch and release model
+
+This project has two views of the same tree:
+
+- **`main` — private working recipe.** The maintainer's working branch.
+  Fixes, hardening, and documentation land here first. This branch is
+  never published as-is: its history may contain instance snapshots.
+- **`public-whitelabel` — public snapshot.** A clean, single root commit
+  regenerated from reviewed fixes on `main`. This snapshot — not the
+  private repository — is what gets published as the public/whitelabel
+  repo. Never make the private repository itself public.
+
+There is no long-lived "default branch" promise for published code: each
+published snapshot is an immutable point in time. Report issues against
+the snapshot commit you deployed; fixes land on `main` and reach the
+public tree only through a regenerated snapshot. Personal instance data
+(secrets, state, PII) never enters either branch — see `docs/security.md`.
+
 ## Supported versions
 
-Only the default branch (`main`) is maintained. Fixes land on `main`;
-there are no security backports to older snapshots. Pin images and CLI
-versions in Dockerfiles before any production use.
+Only the current `public-whitelabel` snapshot is supported. Older snapshots
+receive no security backports; upgrade by redeploying a newer snapshot.
+Pin images and CLI versions in Dockerfiles before any production use.

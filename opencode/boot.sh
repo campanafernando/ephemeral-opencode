@@ -14,8 +14,8 @@ log() { echo "[boot $(date -Is)] $*"; }
 # Router-only profile (default OFF): this host is never operated by a human,
 # so shed update/telemetry/log noise only. The background service (which owns
 # the public tunnel identity in service.json) is started exactly as before;
-# never switch to `opencode serve` here (see docs/restructure-2026-12-09/
-# opencode-router-profile.md). No config file on the volume is mutated.
+# never switch to `opencode serve` here. No config file on the volume is
+# mutated.
 ROUTER_ONLY="${OPENCODE_ROUTER_ONLY:-0}"
 if [ "$ROUTER_ONLY" = "1" ]; then
   export OPENCODE_DISABLE_AUTOUPDATE=1

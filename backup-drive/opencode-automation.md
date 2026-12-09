@@ -1,5 +1,9 @@
 # OpenCode automation for backup-drive
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](../docs/architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> **Outdated plan — do not implement as the current default.** This file is an old design note. Corrections: (1) the repo ships **no scheduler** and `opencode/boot.sh` has no periodic loop — snapshots are scheduled externally (host cron/systemd or OpenCode automations calling `scripts/backup.mjs` for DB and `scripts/workspace-backup.mjs` for workspace state; reference cadence 15m DB / 1h workspace), not this file's daily `0 3 * * *` producer; (2) repo paths are `scripts/workspace-backup.mjs`, `backup/server.js` and `backup-drive/` — the `/root/...` and `/tmp/...` paths below are stale host paths from the original plan; (3) the `03:15`/`03:45` beat times are this legacy service's own `backup-drive/clocks.py` defaults, active only when `backup-drive` (Celery/Redis) is deployed.
+
 Wires the **state-only producer**, this **backup-drive** service, and
 **OpenCode** (model `opencode/big-pickle` as a *review operator*) together.
 **No OAuth is run. No deploy is performed.** Secrets are referenced by name;

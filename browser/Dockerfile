@@ -1,5 +1,6 @@
-# Pin CHROMIUM_IMAGE to a digest before publishing (see whitelabel plan).
-ARG CHROMIUM_IMAGE=lscr.io/linuxserver/chromium:latest
+# Pin: lscr.io/linuxserver/chromium 227704bc-ls67 (2026-12-05); digest of multi-arch index.
+# Bump manually: docker buildx imagetools inspect lscr.io/linuxserver/chromium:latest
+ARG CHROMIUM_IMAGE=lscr.io/linuxserver/chromium@sha256:669d4cd25ce58f2b06be2fb6db9b2443d338e34f753ef7280b520bd6139727be
 FROM ${CHROMIUM_IMAGE}
 
 # The upstream image no longer ships nginx; install it before the CDP proxy.

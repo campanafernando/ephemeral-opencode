@@ -13,13 +13,18 @@ This repository is the generic recipe. Deployment-specific state (hosts,
 deployment ids, accounts, live flags, personal data) belongs in a private
 orchestrator workspace, never here.
 
+Language note: this README (the recipe and quick start) is in English. Some
+linked operational docs and service READMEs are in Portuguese; where a
+translation lags the code, the code and the env names in `.env.example` /
+`bridge/.env.example` are canonical.
+
 ## Default shape — 6 services
 
 | Service | Build context | Role | Persistent volume |
 |---|---|---|---|
 | `opencode` | `opencode/` | OpenCode server + MCPs + backup/link helpers | `opencode-data` → `/root` |
 | `bridge` | `bridge/` | Thin FastAPI over Postgres: notify/outbox, bot registry, session prompt/wait, sales summary; the Telegram poller is a separate process | — (external Postgres) |
-| `postgres` | managed/managed image | Single durable store for the bridge (bots, sessions, messages, offsets, sales) | host-managed |
+| `postgres` | host-managed Postgres | Single durable store for the bridge (bots, sessions, messages, offsets, sales) | host-managed |
 | `opencode-backup` | `backup/` | Snapshots, link registry, artifacts, workspace state | `opencode-backup-volume` → `/data` |
 | `opencode-panel` | `panel/` | Login, pairing link/QR, status, browser card; sleepable | — |
 | `browser` | `browser/` | Headed Chromium, Selkies web UI, private CDP proxy; sleepable | `browser-volume` → `/config` |
@@ -35,7 +40,8 @@ The bridge API never starts a Telegram poller. At bot cutover, start one
   optional poller processes).
 - Persistent volumes that survive redeploys, mounted at the paths above.
 - A managed Postgres reachable from the bridge, with the schema in
-  `bridge/schema.sql`.
+  `bridge/schema.sql` applied and a minimal seeded `front`/`bot` row (see
+  Quick start; an empty database passes `/ready` but serves no bots).
 - Private networking or service discovery, addressed through env-configured
   URLs (`BACKUP_URL`, `HELPER_URL`, `BROWSER_CDP_URL`, `DATABASE_URL`, ...).
 - TLS termination at the edge for the public endpoints (panel, browser web
@@ -54,22 +60,49 @@ cp .env.example .env       # fill placeholders; .env stays uncommitted
 openssl rand -hex 32       # repeat per secret; store values in the host secret store
 ```
 
-1. Provision Postgres and apply `bridge/schema.sql` with
-   `bridge/scripts/apply_schema.sh`.
+1. Provision a managed Postgres reachable from the bridge and set
+   `DATABASE_URL` in the host secret store. Apply the schema (needs `psql`
+   and `DATABASE_URL` in the environment):
+
+   ```sh
+   DATABASE_URL='<postgres-dsn>' bridge/scripts/apply_schema.sh bridge/schema.sql
+   ```
+
+   Then seed the minimal `front` + `bot` rows the bridge serves (replace
+   the placeholders; `BOT_SLUG` in the poller envs must match):
+
+   ```sql
+   INSERT INTO front(slug, display_name) VALUES ('<bot-slug>', '<display name>')
+     ON CONFLICT (slug) DO NOTHING;
+   INSERT INTO bot(slug) VALUES ('<bot-slug>')
+     ON CONFLICT (slug) DO NOTHING;
+   ```
+
+   These steps are manual on purpose: nothing in this repo provisions
+   Postgres, applies the schema, or seeds rows for you.
 2. Deploy in dependency order: `postgres` → `opencode-backup` (`backup/`) →
    `opencode` (`opencode/`) → `bridge` (`bridge/`) → `opencode-panel`
    (`panel/`) → `browser` (`browser/`).
 3. Attach the persistent volumes before first boot and set each service's
-   envs from [.env.example](.env.example).
+   envs from [.env.example](.env.example) (bridge/Postgres/poller names are
+   in its bridge section; the panel's sales/CDP names are in its panel
+   section). For the default shape the panel must set
+   `SALES_API_URL=http://bridge:8080` explicitly.
 4. First boot of `opencode` restores the latest snapshot (empty volume:
    starts fresh), removes any tunnel identity artifact, and marks the
    migration done; later boots skip the restore.
-5. Open the panel, log in, and generate a one-time pairing code (QR, about
+5. Verify the bridge against the seeded database (an empty `{"bots": []}`
+   means the seed in step 1 did not land; `/ready` alone is not proof):
+
+   ```sh
+   curl -H "Authorization: Bearer <INTERNAL_TOKEN>" http://<bridge-host>:8080/v1/bots
+   ```
+6. Open the panel, log in, and generate a one-time pairing code (QR, about
    5 minutes). The panel also shows the durable address, which pairing codes
    never replace.
 
-There is no compose file: each platform maps the build contexts, volumes,
-and envs itself, per [docs/deploy.md](docs/deploy.md).
+There is no compose file and no one-click install: each platform maps the
+build contexts, volumes, and envs itself, per [docs/deploy.md](docs/deploy.md).
 
 ## Optional legacy profile (migration only)
 
@@ -95,7 +128,7 @@ for migrating an existing deployment. New installs should start with the
 | Generate a pairing code (`POST /api/new-link`) | One-time code + QR, about 5 minutes; does not replace the durable address |
 | Open the browser web UI | Selkies UI behind TLS; CDP proxy private and token-gated |
 | Start a poller (`python -m app.poller`) | One token per process, for a bot cutover; stop the old poller first |
-| Trigger a backup | Snapshots/artifacts through `opencode-backup` and the backup mesh |
+| Trigger a backup | Snapshots/artifacts through `opencode-backup` on its `/data` volume |
 
 ## Persistence and security
 
@@ -110,16 +143,17 @@ live in the host secret store. See [docs/security.md](docs/security.md).
 
 ## Validation
 
+Canonical, reproducible check for the default profile (panel + bridge):
+
 ```sh
-(cd panel && pytest tests -q)
-(cd bridge && pytest tests -q)
-python -m compileall panel opencode
-node --check scripts/*.mjs
-node --check backup/server.js
+bash scripts/check.sh
 ```
 
-Legacy components keep their own suites (`backup-drive`, `telegram-bot`,
-`gateway`, `session-bridge`) when that profile is used.
+`docs/validation.md` is the single source of truth (compileall, per-service
+venvs/pytest, per-file `node --check`, gitleaks when available,
+`git diff --check`); CI runs the same script. Legacy modules
+(`backup-drive`, `telegram-bot`, `gateway`, `session-bridge`) keep their own
+suites when that profile is used — do not add them to the default block.
 
 ## More
 

@@ -1,5 +1,9 @@
 # Gateway ↔ Assistant/LinkedIn — mapeamento de arquitetura
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> The LinkedIn/personal-ops mapping below is an operator-specific legacy module (`backup-drive/personal_api.py`, `telegram-bot` persona), not part of the default profile installs.
+
 Status: **documento de arquitetura/contrato de intenção**. Consolida a bridge
 Assistant (Telegram, linguagem livre) com o contrato hexagonal do Gateway sem
 introduzir broker, fila, Redis ou serviço novo. Complementa

@@ -33,8 +33,7 @@ GROUP_ID_RE = re.compile(r"^-\d{6,}$")
 BOT_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 # Legacy instance-branded env prefix: empty by default (no brand literal in
 # the public tree). A deployment that still sets old-prefixed env names opts
-# in by setting BOT_LEGACY_ENV_PREFIX=<legacy prefix> (e.g. in Railway);
-# see docs/restructure-2026-12-09/whitelabel-plan.md.
+# in by setting BOT_LEGACY_ENV_PREFIX=<legacy prefix>; legacy/optional.
 LEGACY_ENV_PREFIX = ""
 
 

@@ -1,5 +1,9 @@
 # Gateway API/Celery — contrato P1 sobre a malha existente
 
+> **Legacy/optional — not part of the default 6-service profile; see [docs/architecture.md §Services](architecture.md#services). The bridge owns the new bot/session contract; Celery/Redis/backup-drive are migration-only.**
+>
+> The `/api/gateway/*` + Celery `gateway` queue contract below is the legacy/migration path. A new install needs no Celery or Redis: bot/session/sales go through `bridge/` + Postgres.
+
 Status: **P1a implementado e deployado com `GATEWAY_ENABLED=0`**
 (deployment `<deployment-id>`; rollback
 `<rollback-id>`). O P0 entrega a biblioteca read-only

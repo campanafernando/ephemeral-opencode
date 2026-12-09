@@ -78,16 +78,30 @@ HANDOFF.md      This generic template
 ## 5. Secrets — names only, never values
 
 Variable/secret **names** used by the recipe (values are injected by the
-hosting platform's secret store or GitHub secrets; see `.env.example`):
+host secret store — your hosting platform's service variables / secret
+manager; see `.env.example`):
+
+Default profile (6 services — bridge/Postgres/poller first):
+
+- `DATABASE_URL` (managed Postgres DSN)
+- `INTERNAL_TOKEN`
+- `SALES_API_TOKEN`, `PANEL_SALES_TOKEN`
+- `ADMIN_TOKEN`
+- `OPENCODE_PASSWORD` (or `OPENCODE_TOKEN`)
+- Poller: `BOT_SLUG`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_GROUP_ID`,
+  `TELEGRAM_ALLOWED_USER_IDS`
+- `PANEL_CPF`, `PANEL_PASSWORD`, `PANEL_SECRET`
+- `BACKUP_TOKEN`
+- `CDP_TOKEN` (sent as the `X-CDP-Token` header; the panel also accepts
+  `BROWSER_CDP_TOKEN`)
+- `BROWSER_PASSWORD`
+
+Legacy profile (optional, migration only):
 
 - `RAILWAY_API_TOKEN`
-- `BACKUP_TOKEN`
 - `API_TOKEN`
-- `CDP_TOKEN` (sent as the `X-CDP-Token` header)
-- `PANEL_CPF`, `PANEL_PASSWORD`, `PANEL_SECRET`
-- `BROWSER_PASSWORD`
-- `RCLONE_CONFIG_DRIVE_TOKEN`, `RCLONE_CONFIG_DRIVE_CLIENT_SECRET`
 - `REDIS_URL`
+- `RCLONE_CONFIG_DRIVE_TOKEN`, `RCLONE_CONFIG_DRIVE_CLIENT_SECRET`
 - The OpenCode OAuth token, the `gh` CLI token, and SSH keys
 
 Use `.env.example` with placeholders. Do not copy a configured instance's
@@ -96,19 +110,12 @@ instance handoff files with personal data) into this repo.
 
 ## 6. Validation
 
-Run locally inside the checkout before committing:
-
-```sh
-python3 -m compileall panel backup-drive gateway
-node --check backup/server.js
-node --check scripts/*.mjs
-python3 -m pytest backup-drive gateway/tests -q
-(cd bridge && python3 -m pytest tests -q)
-git diff --check
-```
-
-Also run a secret scan (for example `gitleaks`, or grep for the patterns
-listed in `docs/security.md`) and review the staged diff.
+Run the canonical validation block in `README.md` (§ Validation) from a
+clean clone before committing — it is the single source of truth
+(`compileall` over the Python dirs, per-service venvs for the `panel` and
+`bridge` test suites, a `node --check` loop over every JS file, a secret
+scan, `git diff --check`). Legacy suites run only when the legacy profile
+is used. Review the staged diff as well.
 
 ## 7. Operating rules
 
@@ -130,6 +137,6 @@ listed in `docs/security.md`) and review the staged diff.
 
 1. Copy `.env.example` to `.env` locally and fill in your own values.
 2. Follow `docs/deploy.md` to create the services and volumes.
-3. Run the validation commands in §6.
+3. Run the canonical validation block in `README.md` (§ Validation).
 4. Record your own instance's status in your own private tracking system —
    never secret values and never this repository.
