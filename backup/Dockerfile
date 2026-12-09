@@ -1,7 +1,7 @@
 # opencode-backup — snapshots + link registry + artifacts + workspace state
 # Node 22 (node:sqlite DatabaseSync). No secrets baked in; BACKUP_TOKEN is
 # required at runtime via env. Persistent volume expected at /data.
-FROM node:22-slim
+FROM node:25-slim
 
 ENV NODE_ENV=production \
     PORT=8080 \
