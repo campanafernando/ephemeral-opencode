@@ -10,6 +10,7 @@
 - **Deploy only from `main`.** The future Railway CI/CD runner (or the
   OpenCode deploy watcher) may observe deployment changes, but it never
   deploys from `develop` automatically.
+- **CI is OpenCode-only and zero-cost**: see [opencode-ci.md](opencode-ci.md).
 - **GitHub CI is intentionally not included** in this repo. The expected
   runner is a separate Railway-hosted CI/CD project; until it exists, run
   `scripts/check.sh` locally and record the result in the PR.
