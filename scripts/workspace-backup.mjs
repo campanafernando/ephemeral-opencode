@@ -45,6 +45,44 @@ function log(line) {
   console.log(msg);
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function errLabel(error) {
+  const code = error?.cause?.code;
+  return `${error?.name || "Error"}${code ? ` (${code})` : ""}: ${error?.message || error}`;
+}
+
+async function fetchBounded(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Bounded cold-wake probe: a sleeping backup service may refuse the first
+// connections while it wakes, so retry GET /health before uploading.
+async function wakeProbe() {
+  const delays = [2000, 4000, 8000, 8000];
+  for (let attempt = 1; attempt <= delays.length + 1; attempt++) {
+    try {
+      const res = await fetchBounded(`${BACKUP_URL}/health`, { method: "GET" }, 5000);
+      if (res.ok) {
+        if (attempt > 1) log(`backup wake probe ok on attempt ${attempt}`);
+        return true;
+      }
+      log(`backup wake probe attempt ${attempt}: HTTP ${res.status}`);
+    } catch (error) {
+      log(`backup wake probe attempt ${attempt}: ${errLabel(error)}`);
+    }
+    if (attempt <= delays.length) await sleep(delays[attempt - 1]);
+  }
+  log("backup wake probe exhausted; attempting upload anyway");
+  return false;
+}
+
 function run(cmd, args, cwd) {
   try {
     return execFileSync(cmd, args, {
@@ -230,16 +268,46 @@ async function main() {
   }
   const sha256 = crypto.createHash("sha256").update(gz).digest("hex");
 
-  const res = await fetch(`${BACKUP_URL}/workspace?note=state-only&created=${encodeURIComponent(stamp)}`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${TOKEN}`,
-      "content-type": "application/gzip",
-    },
-    body: gz,
-  });
-  if (!res.ok) throw new Error(`upload failed: ${res.status} ${await res.text()}`);
-  const uploaded = await res.json();
+  // Same stamp/body across retries: a retry re-sends the identical snapshot.
+  const uploadUrl = `${BACKUP_URL}/workspace?note=state-only&created=${encodeURIComponent(stamp)}`;
+  await wakeProbe();
+  let uploaded = null;
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetchBounded(
+        uploadUrl,
+        {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${TOKEN}`,
+            "content-type": "application/gzip",
+          },
+          body: gz,
+        },
+        30000
+      );
+      if (!res.ok) {
+        const text = (await res.text()).slice(0, 200);
+        // 4xx (except 408/429) will not heal by retrying; surface immediately.
+        if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+          const fatal = new Error(`upload failed: ${res.status} ${text}`);
+          fatal.retryable = false;
+          throw fatal;
+        }
+        throw new Error(`HTTP ${res.status} ${text}`);
+      }
+      uploaded = await res.json();
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 3 || error.retryable === false) break;
+      const delay = [2000, 4000][attempt - 1];
+      log(`upload attempt ${attempt} failed (${errLabel(error)}); retrying in ${delay}ms (stamp=${stamp})`);
+      await sleep(delay);
+    }
+  }
+  if (!uploaded) throw new Error(`upload failed after 3 attempts: ${lastError?.message || lastError}`);
   log(`workspace state ${uploaded.id} uploaded (${gz.length} bytes, ${repos.length} repos, sha256=${sha256})`);
   console.log(JSON.stringify({ ...uploaded, sha256, repos: repos.length, bytes: gz.length }));
 

@@ -232,30 +232,29 @@ Two transports share the one Chromium, and they must not be confused:
 - **CDP proxy `:9223`** serves Playwright/automation clients only, unchanged by any browser-image
   variant below.
 
-### L0-safe today, L2 target
+### Selkies-only (L0), on demand
 
-The shipped `browser/` image (call it **L0**) is safe but heavy: Selkies + Wayland + a software
-encoder run beside Chromium, and the always-on relay keepalive (extension WebSocket held open)
-plus Chromium background networking can defeat host sleep-when-idle — a sleepable browser can
-stay awake indefinitely with nobody attached. Two L0-safe habits follow, and they are the
-prerequisite for any cheaper profile: (1) treat the relay as **on-demand** — an `ensure` step
-before browser/MCP use starts it (identical to the keep-alive guard
-`scripts/browse-relay-guard.sh`), and an opt-in, idle-gated `park` stops it so the browser can
-sleep, with the guard kept as the one-line fallback; (2) wake the browser over the **private
+The shipped `browser/` image (call it **L0**) is a real Selkies desktop beside Chromium. Keep it:
+the phone uses that desktop to clear login/captcha/passkey gates in the **same tab and profile**,
+and the agent keeps full MCP/CDP parity. A lighter design (**L2**: headed Chromium under Xvfb
+plus an on-demand noVNC/VNC sidecar) was evaluated and **rejected** — the phone UX is worse, and
+it adds a second desktop stack to maintain without a duty win. No noVNC/VNC service, domain or
+secret remains.
+
+The cost lever is **duty**, not image size. Two L0-safe habits: (1) treat the relay as
+**on-demand** — an `ensure` step before browser/MCP use starts it (identical to the keep-alive
+guard `scripts/browse-relay-guard.sh`), and an opt-in, idle-gated `park` stops it so the browser
+can sleep, with the guard kept as the one-line fallback; (2) wake the browser over the **private
 network** (connect to the CDP URL and retry `/json/version`, bounded loop) — no public web-UI
 probe, so wake is not pinned to the visual desktop.
 
-The recommended target (**L2**) dissects the desktop stack away without going headless:
-Chromium **headed under Xvfb**, no Selkies/Wayland/encoder, the same `/config` profile volume
-and the same `:9223` CDP proxy, plus `x11vnc`+noVNC started **on demand by the handoff hook**
-(loopback only, auto-stopped when idle) so a human still clears login/captcha/passkey gates in
-the **same tab, same profile**. **Headless is not the default for logged-in sessions**: it
-changes the fingerprint (`HeadlessChrome` UA, software GL) and breaks the human-facing tools
-(`handoff` interaction, `demonstrate`, `show`); it is only worth a throwaway spike for provably
-unattended automation. Cutover is gated G1–G5 (MCP-under-Xvfb, profile/fingerprint, phone
-same-tab unlock, relay-on-demand wake/duty, Playwright+browse concurrency + soak) with the L0
-service kept scaled-to-zero — not deleted — as the rollback. Full matrix, gates and migration:
-[`docs/browser-l2.md`](browser-l2.md) and [`browser/README.md`](../browser/README.md).
+Then run the browser **on demand**: `scripts/browser-on-demand.sh stop` removes the active
+deployment only (service, `/config` volume and Selkies domain stay);
+`scripts/browser-on-demand.sh start` rebuilds the same `browser/` stage when someone needs it;
+`status` reports up/down. The `browser-idle-stop` automation stops it after ~30 min with no
+busy/lent/handoff tab. Headless is not the default for logged-in sessions: it changes the
+fingerprint (`HeadlessChrome` UA, software GL) and removes the human channel (`handoff`,
+`demonstrate`, `show`).
 
 ## Bridge — thin API + Telegram poller (`bridge/`)
 

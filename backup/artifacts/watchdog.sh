@@ -4,7 +4,11 @@
 # (OPENCODE_LEAN_PROFILE=1) probes the loopback HTTP API with curl every 60s
 # instead — same failure semantics, no CLI process per probe. The port comes
 # from OPENCODE_SERVER_PORT (default 49374, the verified loopback port);
-# confirm it from `opencode service status` before enabling lean.
+# confirm it from `opencode service status` before enabling lean. The API
+# requires auth, so the lean probe sends the service password from
+# service.json (never logged); a 401/403 still counts as alive (the server
+# answered its auth challenge) so a missing/stale password cannot restart
+# a healthy service — only no answer at all is a failure.
 LOG=/root/.local/share/opencode/log/watchdog.log
 mkdir -p "$(dirname "$LOG")"
 fails=0
@@ -15,7 +19,19 @@ INTERVAL=20
 
 probe() {
   if [ "$LEAN" = "1" ]; then
-    curl -fsS -m 5 "http://127.0.0.1:${PORT}/api/info" >/dev/null 2>&1
+    local code pw="" sj=/root/.local/state/opencode/service.json
+    if [ -f "$sj" ]; then
+      pw=$(node -p "try{require('$sj').password||''}catch{''}" 2>/dev/null || true)
+    fi
+    if [ -n "$pw" ]; then
+      code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 -u "opencode:$pw" "http://127.0.0.1:${PORT}/api/info" 2>/dev/null || true)
+    else
+      code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 "http://127.0.0.1:${PORT}/api/info" 2>/dev/null || true)
+    fi
+    case "${code:-000}" in
+      2*|401|403) return 0 ;;
+      *) return 1 ;;
+    esac
   else
     timeout 10 opencode api get /api/info >/dev/null 2>&1
   fi

@@ -11,7 +11,7 @@ durable — never clear cookies/site data/profile to "fix" a browser problem.
 | Browse MCP (agents) | extension in Chromium → `chrome.debugger` per tab → relay WebSocket to the relay in the `opencode` container (loopback `:19988`) | No for work; **yes** for `handoff` (a human must see and type into the page) |
 | Playwright / automations | private CDP proxy `:9223` (`X-CDP-Token`) → loopback `:9222` | No |
 | Panel status | `GET {BROWSER_CDP_URL}/json/version`; the "Browser" card links the web UI | Status: no; the card: yes |
-| Human login / captcha / 2FA / passkey | web UI (L0) or on-demand VNC (L2), same tab | **Yes** |
+| Human login / captcha / 2FA / passkey | Selkies web UI, same tab | **Yes** |
 
 Browse MCP does **not** use `:9223`; the CDP proxy exists for
 Playwright-class clients. Nearly every page tool gates on one capability:
@@ -34,8 +34,7 @@ image expects), `CHROME_CLI` if you override the upstream launch flags.
 Known L0 cost shape: Selkies + Wayland + software encode dominate awake
 RAM/CPU, and the extension's persistent relay WebSocket (plus Chromium
 background networking) can keep a sleep-capable host awake around the
-clock. The two L0-safe fixes below apply to L0 today and are prerequisites
-for L2.
+clock. The L0-safe fixes below apply to L0 today and cut awake time.
 
 ## Relay on-demand + private wake (L0-safe)
 
@@ -57,51 +56,37 @@ Wake order for a cold start: ensure relay → connect/wake browser over the
 private network → extension re-discovers the relay → verify pairing/status
 before the first page action.
 
-## L2 design (target)
+## On-demand lifecycle (Selkies only)
 
-Chromium, not a desktop: **headed Chromium under Xvfb**, no
-Selkies/Wayland/labwc/pixelflux/encoder/audio. Same `/config` volume (keep
-the profile path identical to L0 — e.g. `HOME=/config` with
-`--user-data-dir` under it — so migration is zero-copy), same pinned
-extension, same `:9223` proxy contract, so consumers need no changes.
-Human viewing is `x11vnc`+noVNC **started by the handoff hook** against
-the same display: loopback bind only, reached through your private tunnel,
-auto-stopped after an idle timeout. Remote unlock therefore stays
-same-tab/same-profile: agent stops → human clears the gate → agent resumes.
+The shipped image is Selkies (L0): a real desktop in the browser, which is
+what the phone uses to clear logins, captcha, 2FA and passkey gates in the
+**same tab and profile**. Keep it. A lighter "headed Chromium under Xvfb +
+on-demand VNC" design (L2) was evaluated and **rejected**: on a phone the
+VNC UX is worse than Selkies, and it adds a second desktop stack to
+maintain without a duty win. The noVNC/VNC service and its secrets were
+removed; do not reintroduce them.
 
-**Headless is not the default for logged-in sessions.** `--headless=new`
-changes the fingerprint (`HeadlessChrome` UA, software GL) and breaks the
-human channel (`handoff` interaction, `demonstrate`, tab `show`); the
-RAM/duty saving over headed-under-Xvfb is small. Consider headless only
-behind a throwaway spike (prove `chrome.debugger` + navigate + snapshot +
-click, and UA/device-trust survival) for provably unattended automation,
-ideally as a second service — never as the logged-in profile's home.
+The expensive part is awake time, not the image. Run the browser **on
+demand** instead of 24/7:
 
-Pinning rules that are now load-bearing: pin the base image **by digest**
-(`--load-extension` support varies by build/channel), keep extension and
-relay versions in lockstep, and pin the virtual display size deliberately
-(a silent resolution change alters layout and screenshots).
+- `scripts/browser-on-demand.sh stop` removes the active deployment only;
+  the service, the `/config` volume (profile/logins) and the public Selkies
+  domain stay.
+- `scripts/browser-on-demand.sh start` rebuilds the `browser/` stage onto
+  the same service (CLI `railway up --ci`; on hosts where the CLI upload
+  fails, deploy the same stage via the Railway MCP/API), then confirm
+  `browse` is connected and reopen working tabs.
+- `scripts/browser-on-demand.sh status` prints up/down and the active
+  deployment.
+- The `browser-idle-stop` automation (every 15 min) calls `stop` only when
+  no tab is busy, lent or waiting on a human handoff, and nothing was used
+  for ~30 min; a manual `stop` is operator intent.
 
-## Migration / rollback (summary)
-
-Full gates: [`docs/browser-l2.md`](../docs/browser-l2.md).
-
-1. Build L2 as a **new** service with its own `/config` volume; snapshot
-   the L0 profile (read-only, minus cache) first. Keep L0 scaled to 0,
-   not deleted.
-2. Pass gates G1 (MCP under Xvfb) and G2 (profile/fingerprint) before
-   flipping any consumer; flip consumers one at a time via
-   `BROWSER_CDP_URL`, one real automation each.
-3. Pass G3 (phone same-tab unlock end-to-end), then point the handoff
-   notifier at the VNC tunnel URL and drop L0's public domain.
-4. G4 (relay park + both-asleep wake, measured duty) and G5 (Playwright +
-   browse concurrency, 7-day soak) before removing L0.
-
-**Rollback** is one env flip per consumer back to the L0 CDP URL plus
-scaling L0 to 1; the L0 volume was never written by L2. Caveat: logins
-created after cutover live only on the L2 profile — a late rollback loses
-them, so keep the soak deliberate and short. Removing L0 is the only
-irreversible step (and hosts typically retain removed images briefly).
+Duty dominates the bill: at 2–4 h/day the browser is ~8–17% awake and
+lands around US$5–10/mo at common PaaS rates; 24/7 costs several times
+that. Parking the relay helps, but stopping the deployment is the reliable
+lever. Keep the profile volume and domain across stop/start; tabs are
+disposable and logins live in `/config`.
 
 See also: [`docs/architecture.md`](../docs/architecture.md) (Browser
-section) and [`docs/browser-l2.md`](../docs/browser-l2.md).
+section) and [`docs/cost.md`](../docs/cost.md).

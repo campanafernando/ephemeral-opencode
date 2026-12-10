@@ -33,8 +33,8 @@ zero-cost OpenCode-only: pre-push hook + daily validation. See
 | `bridge` | `bridge/` | Thin FastAPI over Postgres: notify/outbox, bot registry, session prompt/wait, sales summary; the Telegram poller is a separate process | — (external Postgres) |
 | `postgres` | host-managed Postgres | Single durable store for the bridge (bots, sessions, messages, offsets, sales) | host-managed |
 | `opencode-backup` | `backup/` | Snapshots, link registry, artifacts, workspace state | `opencode-backup-volume` → `/data` |
-| `opencode-panel` | `panel/` | Login, pairing link/QR, status, browser card; sleepable | — |
-| `browser` | `browser/` | Headed Chromium, Selkies web UI, private CDP proxy; sleepable | `browser-volume` → `/config` |
+| `opencode-panel` | `panel/` | Login, pairing link/QR, status, browser card; optional after mobile-bridge parity | — |
+| `browser` | `browser/` | Headed Chromium, Selkies web UI, private CDP proxy; on-demand (stop/start) | `browser-volume` → `/config` |
 
 The bridge API never starts a Telegram poller. At bot cutover, start one
 `python -m app.poller` process per token (`BOT_SLUG`, offset in

@@ -47,7 +47,10 @@ console.log("ok - lean/default JSON expectations");
 
 # --- watchdog + backup artifact behaviour -----------------------------------
 wd="$(cat scripts/watchdog.sh)"
-contains "watchdog has lean curl probe" "$wd" "curl -fsS -m 5"
+contains "watchdog lean probe reads service password" "$wd" "/root/.local/state/opencode/service.json"
+contains "watchdog lean probe uses basic auth" "$wd" 'opencode:$pw'
+contains "watchdog lean probe captures http code" "$wd" "%{http_code}"
+contains "watchdog treats 401/403 as alive" "$wd" "401|403"
 contains "watchdog lean interval is 60s" "$wd" "INTERVAL=60"
 contains "watchdog legacy probe kept" "$wd" "opencode api get /api/info"
 diff -q scripts/watchdog.sh backup/artifacts/watchdog.sh >/dev/null \
@@ -63,6 +66,7 @@ boot="$(cat opencode/boot.sh)"
 contains "boot has lean patch function" "$boot" "apply_lean_patch()"
 contains "lean-backup is written once only" "$boot" '[ -f "${cfg}.lean-backup" ] || cp'
 contains "lean patch re-applied after restore" "$boot" "re-apply"
+contains "lean patch handles v2 servers shape" "$boot" 'servers.get("railway")'
 bash -n opencode/boot.sh && ok "boot.sh syntax" || bad "boot.sh syntax"
 bash -n scripts/watchdog.sh && ok "watchdog.sh syntax" || bad "watchdog.sh syntax"
 bash -n scripts/prune-opencode.sh && ok "prune-opencode.sh syntax" || bad "prune-opencode.sh syntax"
@@ -71,6 +75,75 @@ bash -n scripts/prune-opencode.sh && ok "prune-opencode.sh syntax" || bad "prune
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/backups"
+
+# --- lean patch vs live-shaped (v2) and v1 configs ----------------------------
+# Extract the function from boot.sh (sourcing boot.sh itself would run it)
+# and run it against fixture configs shaped like the live volume config.
+awk '/^apply_lean_patch\(\) \{/,/^\}/' opencode/boot.sh > "$tmp/apply_lean_patch.sh"
+if [ -s "$tmp/apply_lean_patch.sh" ]; then
+  ok "lean patch function extractable for fixture test"
+else
+  bad "lean patch function extractable for fixture test"
+fi
+
+cat > "$tmp/v2.json" <<'JSON'
+{
+  "mcp": {
+    "servers": {
+      "browse": {"type": "local", "command": ["/usr/local/bin/browse", "mcp"], "cwd": "/root", "pool": true, "timeout": 120000},
+      "railway": {"type": "local", "command": ["railway", "mcp", "local"], "cwd": "/root", "pool": true}
+    },
+    "timeout": 30000
+  }
+}
+JSON
+( log() { echo "$*"; }; . "$tmp/apply_lean_patch.sh"; apply_lean_patch "$tmp/v2.json" ) >/dev/null \
+  && ok "lean patch runs on v2-shaped config" || bad "lean patch runs on v2-shaped config"
+node -e '
+const fs = require("fs");
+const cfg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const assert = require("assert");
+assert.equal(cfg.mcp.servers.railway.enabled, false, "v2 servers.railway disabled");
+assert.deepStrictEqual(cfg.mcp.servers.browse, {
+  type: "local", command: ["/usr/local/bin/browse", "mcp"],
+  cwd: "/root", pool: true, timeout: 120000,
+}, "v2 servers.browse preserved untouched");
+assert.equal(cfg.mcp.servers.railway.pool, true, "v2 servers.railway other keys preserved");
+assert.equal(cfg.mcp.browse, undefined, "no spurious top-level mcp.browse on v2");
+assert.equal(cfg.mcp.railway, undefined, "no spurious top-level mcp.railway on v2");
+assert.equal(cfg.mcp.timeout, 30000, "unrelated mcp keys preserved");
+assert.equal(cfg.update, "disable");
+assert.equal(cfg.share, "disabled");
+console.log("ok - v2 patch disables servers.railway, preserves servers.browse");
+' "$tmp/v2.json" || bad "v2 patch disables servers.railway and preserves servers.browse"
+if [ -f "$tmp/v2.json.lean-backup" ]; then
+  ok "v2 patch writes .lean-backup"
+else
+  bad "v2 patch writes .lean-backup"
+fi
+( log() { echo "$*"; }; . "$tmp/apply_lean_patch.sh"; apply_lean_patch "$tmp/v2.json" ) >/dev/null 2>&1
+bak_railway_enabled="$(node -p "JSON.parse(require('fs').readFileSync('$tmp/v2.json.lean-backup','utf8')).mcp.servers.railway.enabled" 2>/dev/null || echo missing)"
+[ "$bak_railway_enabled" = "undefined" ] && ok "lean-backup written once only (pre-patch copy kept)" \
+  || bad "lean-backup overwritten on second patch (enabled=$bak_railway_enabled)"
+
+cat > "$tmp/v1.json" <<'JSON'
+{
+  "mcp": {
+    "railway": {"command": ["railway", "mcp", "local"], "type": "local", "enabled": true}
+  }
+}
+JSON
+( log() { echo "$*"; }; . "$tmp/apply_lean_patch.sh"; apply_lean_patch "$tmp/v1.json" ) >/dev/null \
+  && ok "lean patch runs on v1-shaped config" || bad "lean patch runs on v1-shaped config"
+node -e '
+const fs = require("fs");
+const cfg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const assert = require("assert");
+assert.equal(cfg.mcp.railway.enabled, false, "v1 top-level railway disabled");
+assert.equal(cfg.mcp.browse.enabled, true, "v1 plain browse added");
+assert.equal(cfg.mcp.browse.command.join(" "), "browse mcp");
+console.log("ok - v1 patch disables top-level railway, adds plain browse");
+' "$tmp/v1.json" || bad "v1 patch disables top-level railway, adds plain browse"
 for n in 01 02 03 04 05; do : > "$tmp/backups/opencode-2026-01-${n}.tar.gz"; done
 : > "$tmp/backups/keepme.txt"
 : > "$tmp/backups/other.tar.gz"

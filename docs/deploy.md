@@ -161,9 +161,9 @@ the volumes, and set the envs from `../.env.example` +
    Poller processes `python -m app.poller` (one per bot token) are
    separate services/processes started only at cutover, one token at a
    time (`BOT_SLUG` matching a seeded `bot` row).
-4. `opencode-panel`.
-5. `browser` (sleepable).
-6. **Panel sales wiring:** the panel code defaults
+4. `opencode-panel` (optional; skip it when the mobile bridge is your surface).
+5. `browser` (Selkies, **on demand**: stop/start; see below).
+6. **Panel sales wiring** (skip when no panel): the panel code defaults
    `SALES_API_URL=http://bridge:8080`. On the reference profile, set the
    panel's `SALES_API_URL` explicitly to the bridge's private URL and
    `SALES_API_TOKEN` to a value the bridge accepts for sales (set the
@@ -197,6 +197,13 @@ with `exec tail -f /dev/null`. **There is no 180s (or any periodic) loop in
   the lean profile below uses 60m DB / 1h workspace).
   A fresh install is not backed up periodically until these entries
   exist; verify new snapshots actually appear in `opencode-backup`.
+  `scripts/workspace-backup.mjs` first probes `GET /health` with bounded
+  retries (2/4/8s backoff, 5s per attempt) so a sleeping `opencode-backup`
+  can cold-wake, then POSTs with up to 3 attempts (2s/4s backoff, 30s
+  timeout per attempt), re-sending the identical archive and snapshot
+  stamp on every retry; 4xx other than 408/429 fails fast. If a run still
+  fails, the previous snapshot is untouched — check the script log and
+  the next scheduled slot before intervening.
 - `scripts/bootstrap.sh` rebuilds after a redeploy. `scripts/restore.mjs`
   runs only with the service stopped (`opencode service stop`; optional
   `FORCE=1`).
@@ -367,14 +374,19 @@ platform — the panel `Secure` cookie relies on this:
 - `https://<panel-public>.up.railway.app`
 - `https://<browser-public>.up.railway.app`
 
-CDP on `:9223` is **not** public. Serverless sleep is enabled on `browser`
-and `opencode-panel` in this profile only.
+CDP on `:9223` is **not** public. Run the browser **on demand** in this
+profile: `scripts/browser-on-demand.sh stop` removes the active deployment
+only (service, `/config` volume and Selkies domain stay),
+`scripts/browser-on-demand.sh start` rebuilds the same `browser/` stage when
+someone needs it, and the `browser-idle-stop` automation stops it after
+~30 min with no busy/lent/handoff tab. The panel is optional and sleepable;
+the reference instance removed it after mobile-bridge parity.
 
 ### Caps and post-deploy in this profile
 
 Cap ~US$ 20/month. Suggested memory (P1, set in the dashboard):
 `opencode` ~1 GB as a starting allocation, `browser` 2 GB,
-`opencode-backup`/`opencode-panel`/`bridge` 256 MB; usage soft 15 /
+`opencode-backup`/`bridge` 256 MB (panel optional, 256 MB); usage soft 15 /
 hard 20. Under the lean profile a ~3 GB cap acts as the `opencode`
 guardrail instead of a tight allocation: heavy sessions spike well above
 idle and can OOM against a 1 GB cap, so size near measured idle and cap

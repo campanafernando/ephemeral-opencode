@@ -77,8 +77,11 @@ chmod 600 /root/.opencode-backup-token
 # Lean profile: seed the lean config on a fresh volume, or patch an existing
 # volume config in place. The patch only disables railway + update/share and
 # adds a plain browse entry when absent; an existing browse entry (e.g. a
-# wrapper command) is preserved untouched. The pre-patch copy is kept at
-# $CONFIG.lean-backup and never overwritten by later lean boots.
+# wrapper command) is preserved untouched. Both config shapes are handled:
+# v1 top-level mcp.railway/mcp.browse and v2 mcp.servers.{railway,browse}
+# (the live volume shape — servers.browse is left byte-for-byte intact).
+# The pre-patch copy is kept at $CONFIG.lean-backup and never overwritten
+# by later lean boots.
 apply_lean_patch() {
   local cfg="$1"
   [ -f "${cfg}.lean-backup" ] || cp "$cfg" "${cfg}.lean-backup"
@@ -90,11 +93,24 @@ with open(path) as fh:
 cfg["update"] = "disable"
 cfg["share"] = "disabled"
 mcp = cfg.setdefault("mcp", {})
-railway = mcp.get("railway", {"command": ["railway", "mcp", "local"], "type": "local"})
-railway["enabled"] = False
-mcp["railway"] = railway
-if "browse" not in mcp:
-    mcp["browse"] = {"command": ["browse", "mcp"], "enabled": True, "type": "local"}
+servers = mcp.get("servers")
+if isinstance(servers, dict):
+    # v2 shape (live volume): disable mcp.servers.railway, preserve
+    # mcp.servers.browse untouched; no spurious top-level entries.
+    srv = servers.get("railway")
+    if not isinstance(srv, dict):
+        srv = {"command": ["railway", "mcp", "local"], "type": "local"}
+    srv["enabled"] = False
+    servers["railway"] = srv
+    if isinstance(mcp.get("railway"), dict):
+        mcp["railway"]["enabled"] = False
+else:
+    # v1 shape: disable top-level mcp.railway, add plain browse if absent.
+    railway = mcp.get("railway", {"command": ["railway", "mcp", "local"], "type": "local"})
+    railway["enabled"] = False
+    mcp["railway"] = railway
+    if "browse" not in mcp:
+        mcp["browse"] = {"command": ["browse", "mcp"], "enabled": True, "type": "local"}
 with open(path + ".lean-tmp", "w") as fh:
     json.dump(cfg, fh, indent=2)
     fh.write("\n")
