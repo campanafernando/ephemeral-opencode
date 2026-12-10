@@ -16,7 +16,7 @@ This repository is the generic **whitelabel recipe**. Start with the
 | Use the zero-cost OpenCode-only CI | [opencode-ci.md](opencode-ci.md) |
 | Understand the bridge/mobile surface and sales contract | [bridge-wrapper.md](bridge-wrapper.md) |
 | Run one service in depth | [opencode/](../opencode/README.md), [browser/](../browser/README.md), [backup/](../backup/README.md), [bridge/](../bridge/README.md), [panel/](../panel/README.md) |
-| Continue work from a previous operator | [HANDOFF.md](../HANDOFF.md) |
+| Continue work from a previous operator | [handoff-template.md](handoff-template.md) |
 | Contribute, report a vulnerability, or follow the code of conduct | [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) |
 
 ## Canonical sources

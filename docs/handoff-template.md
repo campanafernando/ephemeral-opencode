@@ -64,7 +64,7 @@ bridge/         Thin FastAPI/Postgres API + Telegram poller (app.poller); tests
 scripts/        Backup/restore/workspace/watchdog/link helpers
 docs/           Architecture, deploy, security, cost, validation
 .env.example    Placeholder variable names (NOT secrets); root + per service
-HANDOFF.md      This generic template
+docs/handoff-template.md  This generic template
 ```
 
 ## 5. Secrets — names only, never values

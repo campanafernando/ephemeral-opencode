@@ -31,7 +31,7 @@ Postgres), `INTERNAL_TOKEN`, `SALES_API_TOKEN`, `PANEL_SALES_TOKEN`,
 `ADMIN_TOKEN`, `TELEGRAM_BOT_TOKEN`, user `gh` token, SSH keys,
 `*.pem`, `*.key`, `*.p12`, `*.pfx`, `service.json`, `rclone.conf`,
 `hosts.yml`, `.opencode-backup-token`, AWS keys. See `.env.example`,
-`HANDOFF.md`, and `AGENTS.md`.
+`docs/handoff-template.md`, and `AGENTS.md`.
 
 ## What the services already do
 
