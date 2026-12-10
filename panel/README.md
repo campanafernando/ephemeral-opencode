@@ -12,6 +12,9 @@ ao backup acontece **no servidor**; `BACKUP_TOKEN` nunca aparece no HTML/JS.
 
 ## Variáveis de ambiente
 
+Nomes/placeholders em [`.env.example`](.env.example) (subset; segredos
+compartilhados no arquivo raiz). Valores reais ficam no secret store do host.
+
 | Variável | Obrigatória | Default | Descrição |
 |---|---|---|---|
 | `PANEL_CPF` | sim | — | CPF aceito no login (com ou sem pontuação). |

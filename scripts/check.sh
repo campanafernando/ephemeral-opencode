@@ -39,6 +39,9 @@ if [ "$checked" -eq 0 ]; then
 fi
 echo "    checked $checked files"
 
+echo "==> env examples"
+bash scripts/check-env-examples.sh
+
 echo "==> gitleaks"
 if command -v gitleaks >/dev/null 2>&1; then
   gitleaks detect --source . --redact

@@ -1,0 +1,31 @@
+name: Feature request
+about: Propose a focused change to the recipe or its docs
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or painful today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The smallest change that fully solves it.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and contracts
+      description: Which services/ports/volumes/env names change? If none, say so.
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Hygiene
+      options:
+        - label: This request contains no secrets, personal data, or live instance state.
+          required: true

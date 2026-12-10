@@ -1,110 +1,118 @@
-# Custo
+# Cost
 
-Meta ~US$ 20/mês. Cap no dashboard Railway. Sem GPU. Tudo
-no provedor do perfil (referência: Railway), arquivamento off-host pelo
-operador fora deste repo. On-demand (stop/start) no browser; sleep no painel
-opcional. Nenhum custo extra
-deste repo; não faz deploy. Números abaixo são a configuração sugerida, não medição.
-O perfil é **6 serviços (painel opcional) + 1 processo poller por token**.
+Target: ~US$ 20/month. Cap it in the host dashboard. No GPU. Everything runs
+on the profile host (reference: Railway); off-host archiving belongs to the
+operator, outside this repo. The browser runs on demand (stop/start); the
+optional panel can sleep. This repo adds no cost and does not deploy. Numbers
+below are suggested sizing, not an invoice. The profile is **6 services
+(panel optional) + 1 poller process per token**.
 
-## Serviços e recursos (default sugerido)
+## Services and resources (suggested default)
 
-| Serviço | Memória | CPU | Sleep | Disco/volume | Notas |
+| Service | Memory | CPU | Sleep | Disk/volume | Notes |
 |---|---|---|---|---|---|
-| `opencode` | 1 GB | ~0.5 | não | `opencode-data` (ex.: 5 GB) | persistente; snapshots locais 3 |
-| Postgres (gerenciado) | plano do provedor | — | não | incluído no plano | schema em `bridge/schema.sql`; acesso via `DATABASE_URL` |
-| `bridge` | 256 MB | ~0.25 | não | — | API; pool PG 1–5 (`PG_POOL_MIN`/`PG_POOL_MAX`) |
-| poller (processo `bridge`) | 128–256 MB | ~0.25 | não | — | 1 por bot/token; long-poll 25s; sem Celery/Redis |
-| `opencode-backup` | 256 MB | ~0.25 | não | `opencode-backup-volume` 5 GB | retenção 100 + workspace 14; `*.db` |
-| `opencode-panel` (opcional) | 256 MB | ~0.25 | sim (serverless) | — | login/link/QR/status; removível após paridade do mobile bridge (o perfil de referência removeu) |
-| `browser` | 2 GB | ~0.5–1 | on-demand (stop/start) | `browser-volume` | Chromium + Selkies; manter só enquanto em uso |
+| `opencode` | 1 GB | ~0.5 | no | `opencode-data` (e.g. 5 GB) | persistent; 3 local snapshots |
+| Postgres (managed) | provider plan | — | no | included in the plan | schema in `bridge/schema.sql`; access via `DATABASE_URL` |
+| `bridge` | 256 MB | ~0.25 | no | — | API; PG pool 1–5 (`PG_POOL_MIN`/`PG_POOL_MAX`) |
+| poller (`bridge` process) | 128–256 MB | ~0.25 | no | — | 1 per bot/token; 25s long-poll; no Celery/Redis |
+| `opencode-backup` | 256 MB | ~0.25 | no | `opencode-backup-volume` 5 GB | retention 100 + workspace 14; `*.db` |
+| `opencode-panel` (optional) | 256 MB | ~0.25 | yes (serverless) | — | login/link/QR/status; removable after mobile-bridge parity (the reference profile removed it) |
+| `browser` | 2 GB | ~0.5–1 | on-demand (stop/start) | `browser-volume` | Chromium + Selkies; keep it only while in use |
 
-Sem Redis/Celery no default: o poller (`python -m app.poller`, processo separado;
-a API nunca o inicia) faz long-polling direto na API do Telegram — timeout de 25s
-(`TELEGRAM_POLL_TIMEOUT_S`), backoff de 10s em conflito 409, offset persistido no
-Postgres. Custo dele é essencialmente o processo idle; não escalar 2 pollers para
-o mesmo token (o segundo fica em backoff de 409).
+No Redis/Celery in the default profile: the poller (`python -m app.poller`,
+a separate process; the API never starts it) long-polls the Telegram API
+directly — 25s timeout (`TELEGRAM_POLL_TIMEOUT_S`), 10s backoff on a 409
+conflict, offset persisted in Postgres. Its cost is essentially the idle
+process; never scale 2 pollers for the same token (the second sits in 409
+backoff).
 
-P1: aplicar no dashboard — usage **soft 15 / hard 20**; `opencode` 1 GB; `browser` 2 GB;
-`bridge`/`opencode-backup` 256 MB (painel opcional, 256 MB); poller 128–256 MB; Postgres no
-menor plano que caiba no cap. Limite total ~US$ 20/mês.
+P1: apply in the dashboard — usage **soft 15 / hard 20**; `opencode` 1 GB;
+`browser` 2 GB; `bridge`/`opencode-backup` 256 MB (optional panel 256 MB);
+poller 128–256 MB; Postgres on the smallest plan that fits the cap. Total
+limit ~US$ 20/month.
 
-**Browser on-demand:** o `browser` é o item mais caro por hora acordado. Em vez de 24/7,
-`scripts/browser-on-demand.sh stop` remove só o deployment ativo (serviço, volume `/config` e
-domínio Selkies ficam) e `start` sobe o mesmo stage quando alguém vai usar. A automação
-`browser-idle-stop` (15 min) só para quando não há aba busy/lent/handoff e nada foi usado por
-~30 min. Duty de 2–4 h/dia (~8–17%) fica em ~US$ 5–10/mês nas tarifas de referência; 24/7
-custa várias vezes isso. O Selkies (L0) é mantido — noVNC/VNC foi rejeitado.
+**Browser on-demand:** the `browser` is the most expensive item per awake hour.
+Instead of 24/7, `scripts/browser-on-demand.sh stop` removes only the active
+deployment (the service, `/config` volume, and Selkies domain stay) and
+`start` rebuilds the same stage when someone needs it. An optional
+`browser-idle-stop` automation (reference: zero tabs for ~60 minutes) only
+stops when no tab is busy/lent/handoff. Duty of 2–4 h/day (~8–17%) lands
+around US$ 5–10/month at reference rates; 24/7 costs several times that.
+Selkies (L0) is kept — noVNC/VNC was rejected.
 
-## Perfil leve (P1) — faixas por uso, não fatura
+## Lean profile (P1) — usage ranges, not an invoice
 
-Faixas genéricas estimadas com os preços unitários do perfil de referência
-(RAM ~US$ 10/GB-mês · CPU ~US$ 20/vCPU-mês · egress ~US$ 0,05/GB · volume
-~US$ 0,15/GB-mês). Em hosts com outra tabela, vale a fórmula: some
-`RAM média (GB) × 10 + CPU média (vCPU) × 20 + egress público × 0,05`.
-Números abaixo são estimativas de dimensionamento, não medição de nenhuma
-instância.
+Generic ranges estimated with the reference profile's unit prices
+(RAM ~US$ 10/GB-month · CPU ~US$ 20/vCPU-month · egress ~US$ 0.05/GB · volume
+~US$ 0.15/GB-month). On hosts with a different price card, use the formula:
+add `average RAM (GB) × 10 + average CPU (vCPU) × 20 + public egress × 0.05`.
+Numbers below are sizing estimates, not a measurement of any instance.
 
-Onde o custo mora no serviço `opencode` sempre ligado (≈2/3 a 3/4 é RAM):
+Where the cost lives in the always-on `opencode` service (~2/3 to 3/4 is RAM):
 
-- Servidor ocioso ~0,9–1,2 GB (piso ~US$ 11–12/mês só do serviço, com CPU
-  baixa, egress pequeno e volume de poucos GB);
-- cada MCP por sessão soma dezenas de MB permanentes — com várias sessões
-  concorrentes são centenas de MB sem ninguém usando. Desligar o MCP da
-  plataforma no perfil leve é o maior corte único;
-- browse MCP + relay residentes custam pouco (dezenas de MB): manter, o
-  browser é a frente principal;
-- watchdog que dispara um processo CLI completo a cada 20 s custa CPU
-  contínua; probe via `curl` a cada 60 s elimina isso;
-- snapshot de DB a cada 15 min gera dezenas de GB/mês de tráfego (em rede
-  privada, em geral não cobrado); a cada 1 h reduz CPU e churn, à custa
-  de RPO pior;
-- sessões pesadas disparam a memória bem acima do ocioso: o cap de ~3 GB
-  do perfil leve é guarda-corpo contra crescimento sem limite, não
-  alocação — sessão que passa do cap morre por OOM.
+- Idle server ~0.9–1.2 GB (floor ~US$ 11–12/month for the service alone, with
+  low CPU, small egress, and a few GB of volume);
+- each per-session MCP adds tens of MB permanently — several concurrent
+  sessions mean hundreds of MB with nobody using them. Turning off the
+  platform MCP in the lean profile is the largest single cut;
+- the resident browse MCP + relay cost little (tens of MB): keep them; the
+  browser is the main front;
+- a watchdog that spawns a full CLI process every 20s costs continuous CPU;
+  a `curl` probe every 60s removes that;
+- a DB snapshot every 15 min generates tens of GB/month of traffic (usually
+  free on a private network); hourly reduces CPU and churn at the cost of a
+  worse RPO;
+- heavy sessions spike memory well above idle: the ~3 GB lean cap is a
+  guardrail against unbounded growth, not an allocation — a session that goes
+  past the cap dies by OOM.
 
-Só o serviço `opencode`, nas faixas de referência: **P1 leve sempre ligado
-~US$ 12–19/mês**; P2 dormível atrás de gateway fino ~US$ 5,5–9/mês (cold
-start e perda de cron em-processo — projeto futuro, ver
-[opencode/README.md](../opencode/README.md)); P3 sob demanda
-~US$ 3,5–5/mês. O total do projeto depende também do duty do `browser`
-(serviço separado, dormível) e dos demais serviços — some as faixas, não
-copie um total único. Detalhes do perfil e envs:
-[opencode/README.md](../opencode/README.md) e
-[docs/deploy.md](deploy.md) (seção do perfil leve).
+For the `opencode` service alone, at reference rates: **P1 lean always-on
+~US$ 12–19/month**; P2 sleepable behind a thin gateway ~US$ 5.5–9/month (cold
+start and loss of in-process cron — future project, see
+[opencode/README.md](../opencode/README.md)); P3 on-demand ~US$ 3.5–5/month.
+The project total also depends on the `browser` duty (separate, on-demand) and
+the other services — add the ranges; do not copy a single total. Profile and
+env details: [opencode/README.md](../opencode/README.md) and
+[docs/deploy.md](deploy.md) (lean section).
 
-## O que reduz custo
+## What reduces cost
 
-- **On-demand/sleep** no `browser` (stop/start; serviço/volume/domínio ficam) e no painel
-  opcional (serverless); `opencode` persistente é necessário.
-- **State-only backups**: workspace *manifest+diffs+untracked pequenos*, sem `.git`/binários;
-  teto `WORKSPACE_MAX_BYTES` 100MB; `MAX_*`; não copiar mídia; `.gitignore` em repos.
-  OpenCode snapshot `VACUUM INTO`, retenção 100 local+remoto; 3 locais.
-- **Retenção**: `BACKUP_RETENTION=100`; `WORKSPACE_RETENTION=14` (aplicado
-  no serviço de backup e configurado também na origem que produz o estado).
-  O arquivamento off-host (se houver) é do operador, fora deste repo.
-- **Cadência**: OpenCode backup ~3–5 min (link) + snapshot; workspace horário
-  (producer). Poller: long-poll contínuo, sem fila nem broker.
-- **Imagens slim**: `node:22-slim`, `python:3.12-slim`, `no-cache`. `node_modules`/`.venv`
-  não versionados.
-- **Memória/volumes** como tabela; `browser` maior (Chromium); `opencode` DB pode crescer —
-  monitorar volume; `VACUUM INTO`; limpar `shell`/`tool-output`.
-- **MCPs duplicados** limpar (P1) reduz restarts; `railway` MCP local sem custo externo.
-- **Custo de arquivamento off-host**: *state-only* pequeno; sem egress público
-  se o destino for privado. Sem object storage extra (P2 avaliar).
+- **On-demand/sleep** on the `browser` (stop/start; service/volume/domain stay)
+  and the optional panel (serverless); `opencode` must stay persistent.
+- **State-only backups**: workspace *manifest + diffs + small untracked*, no
+  `.git`/binaries; cap `WORKSPACE_MAX_BYTES` 100MB; `MAX_*`; do not copy media;
+  `.gitignore` in repos. OpenCode snapshot `VACUUM INTO`, retention 100
+  local+remote; 3 local.
+- **Retention**: `BACKUP_RETENTION=100`; `WORKSPACE_RETENTION=14` (recommended;
+  the code default is 100) applied by the backup service and configured at the
+  source that produces the state. Off-host archiving (if any) belongs to the
+  operator, outside this repo.
+- **Cadence**: OpenCode backup ~3–5 min (link) + snapshot; workspace hourly
+  (producer). Poller: continuous long-poll, no queue or broker.
+- **Slim images**: `node:22-slim`, `python:3.12-slim`, `no-cache`.
+  `node_modules`/`.venv` not versioned.
+- **Memory/volumes** per the table; `browser` is larger (Chromium); the
+  `opencode` DB can grow — monitor the volume; `VACUUM INTO`; prune
+  `shell`/`tool-output`.
+- **Duplicate MCPs** cleaned up in P1 reduce restarts; the local platform MCP
+  has no external cost.
+- **Off-host archive cost**: state-only is small; no public egress if the
+  destination is private. No extra object storage (evaluate in P2).
 
-## O que cortar se estourar
+## What to cut if it overruns
 
-- Reduzir memória `browser`→1 GB (com sleep), `opencode`→512MB se cabe.
-- Reduzir frequência backup/sync/archive; `WORKSPACE_RETENTION`↓; `BACKUP_RETENTION`↓.
-- Sleep do painel opcional; removê-lo após paridade do mobile bridge; poller em escala 0 só se
-  o bot não for usado; nunca 2 pollers para o mesmo token.
-- `P2`: merge painel no `opencode`; object storage em vez de volume; sem `browser`
-  quando não usado; Postgres gerenciado no menor plano.
+- Reduce `browser` memory to 1 GB (with on-demand), `opencode` to 512MB if it
+  fits.
+- Reduce backup/sync/archive frequency; `WORKSPACE_RETENTION`↓;
+  `BACKUP_RETENTION`↓.
+- Sleep the optional panel; remove it after mobile-bridge parity; scale the
+  poller to 0 only if the bot is unused; never 2 pollers for the same token.
+- `P2`: merge the panel into `opencode`; object storage instead of a volume;
+  no `browser` when unused; managed Postgres on the smallest plan.
 
-## Cap e observabilidade
+## Cap and observability
 
-Cap US$ 20; `railway logs`; `GET /health`; `GET /api/status`; snapshots counts; backup.log;
-watchdog. Sem segredos em logs.
-Não iniciar produção em testes. Ver `docs/deploy.md`, `docs/security.md`.
-P1 operacional não implementado aqui.
+Cap US$ 20; host logs (`railway logs` on the reference); `GET /health`;
+`GET /api/status`; snapshot counts; backup.log; watchdog. No secrets in logs.
+Do not start production in tests. See `docs/deploy.md`, `docs/security.md`.
+The operational P1 is not implemented by this repo.

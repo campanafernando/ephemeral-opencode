@@ -1,0 +1,48 @@
+name: Bug report
+about: Report a reproducible problem in the recipe
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste secrets, tokens, personal data, live hostnames, or
+        instance state. Redact values; names and placeholders only.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A clear description of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Commands, service/profile, and the smallest path to reproduce.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit / release
+      description: The commit or tag you deployed.
+  - type: textarea
+    id: checks
+    attributes:
+      label: Checks
+      description: What did `bash scripts/check.sh` report?
+      render: shell
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: Hygiene
+      options:
+        - label: I removed secrets, personal data, and live instance values.
+          required: true

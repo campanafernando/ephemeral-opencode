@@ -7,7 +7,8 @@ to contribute.
 
 ## Prerequisites
 
-- Python 3.12 (`python3` on `PATH`; override with `PYTHON=...`)
+- Python 3.12 with `venv`/`ensurepip` (Debian/Ubuntu: `python3-venv`;
+  `python3` on `PATH`; override with `PYTHON=...`)
 - Node 20 (`node` on `PATH`)
 - git
 - Optional locally: `gitleaks` (when it is absent the local run skips the
@@ -43,11 +44,15 @@ diverging variant into other docs; link here instead.
    the script loops over every file in `scripts/*.mjs`, `backup/*.js`,
    and `backup/*.mjs` and checks them one by one. (Passing a glob to a
    single `node --check` invocation would only check the first file.)
-5. **Secret scan** — `gitleaks detect --source . --redact` when gitleaks
+5. **Env examples** — `scripts/check-env-examples.sh` checks that every
+   env name read by Python/JS code appears in at least one `.env.example`
+   (root or per-service), with a small allowlist for platform/image-only
+   names. New code envs fail the check until the examples catch up.
+6. **Secret scan** — `gitleaks detect --source . --redact` when gitleaks
    is installed. Findings fail the run; allowlist entries in
    `.gitleaks.toml` are only for confirmed test-fixture false positives,
    never for a real credential (rotate a real leak instead).
-6. **Whitespace** — `git diff --check` catches whitespace errors and
+7. **Whitespace** — `git diff --check` catches whitespace errors and
    unresolved conflict markers in the working tree.
 
 The venvs (`.venv/`, `__pycache__/`, `.pytest_cache/`) are gitignored,
@@ -56,4 +61,6 @@ so running the script does not dirty the tree.
 ## Scope
 
 This block covers everything in this public repo. Run
-`scripts/check.sh` locally; there is no CI here.
+`scripts/check.sh` locally; there is no hosted CI runner here. The
+maintainer's OpenCode-only automation runs the same checks daily (see
+[docs/opencode-ci.md](opencode-ci.md)).

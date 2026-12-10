@@ -8,11 +8,12 @@ an instance's `HANDOFF.md`/`PROJECTS.md` (personal data) into a new instance;
 start fresh from this repo. Service contracts, ports, and trust boundaries are
 defined in [docs/architecture.md](architecture.md) (Portability contract);
 this file covers only the deploy delta. Env names are listed per service:
-root `.env.example` ([../.env.example](../.env.example)) for shared/panel/
-browser names and `bridge/.env.example` for bridge/poller names. The
-profile is **6 logical services = 5 repo images + Postgres**
-(`+1` bridge poller process per bot token at cutover, not counted in the
-6). Legacy and operator-specific modules from the maintainer's private
+the root `.env.example` for shared must-match values, plus the per-service
+examples (`opencode/`, `backup/`, `bridge/`, `panel/`, `browser/`) and
+`scripts/.env.example` for operator scripts. The profile is **6 logical
+services = 5 repo images + Postgres** (`+1` bridge poller process per bot
+token at cutover, not counted in the 6). Legacy and operator-specific modules
+from the maintainer's private
 deployment are not included in this public repo; they live in the
 operator's private workspace.
 
@@ -38,8 +39,10 @@ Kubernetes) that can:
   where needed for pairing) — the panel `Secure` cookie depends on it;
 - inject secrets via env/secret store, never committed files.
 
-Generate secrets with `openssl rand -hex 32`. Start from
-`cp .env.example .env`, fill in the placeholders, add the bridge/poller
+Generate secrets with `openssl rand -hex 32`. Start from the root
+`cp .env.example .env` for the shared must-match values, then fill each
+service from its own example (`opencode/`, `backup/`, `bridge/`, `panel/`,
+`browser/`; scripts in `scripts/.env.example`). Add the bridge/poller
 names from `bridge/.env.example` (`DATABASE_URL`, `INTERNAL_TOKEN`,
 `SALES_API_TOKEN`/`PANEL_SALES_TOKEN`, `OPENCODE_URL` + auth — see step 0
 and the topology note), and never commit `.env`.
@@ -53,19 +56,20 @@ the reference profile only adds host-specific URL values for the same vars.
 | Service | Build context | Volume | Ports | Essential vars |
 |---|---|---|---|---|
 | `opencode` | `opencode/` | `opencode-data`→`/root` | `8787` helper (private); OpenCode server (private listener/proxy, see topology note) | `BACKUP_TOKEN`,`BACKUP_URL`, server-side OpenCode auth secret matching the bridge (`OPENCODE_PASSWORD` or `OPENCODE_TOKEN`),`NODE_ENV=production` (+ reference-profile API token, see below) |
-| `opencode-backup` | `backup/` | `opencode-backup-volume`→`/data` | `8080` (private) | `BACKUP_TOKEN`,`PORT=8080`,`DATA_DIR=/data`,`BACKUP_RETENTION`,`WORKSPACE_RETENTION=14` |
-| `opencode-panel` | `panel/` | — | `8080` (public, behind TLS) | `PANEL_CPF`,`PANEL_PASSWORD`,`PANEL_SECRET`,`BACKUP_TOKEN`,`BACKUP_URL`,`HELPER_URL`,`BROWSER_*` (incl. `BROWSER_PASSWORD`,`BROWSER_CDP_URL`,`BROWSER_PUBLIC_URL`,`CDP_TOKEN`/`BROWSER_CDP_TOKEN`); `SALES_API_URL`,`SALES_API_TOKEN` (sales wiring step below) |
+| `opencode-backup` | `backup/` | `opencode-backup-volume`→`/data` | `8080` (private) | `BACKUP_TOKEN`,`PORT=8080`,`DATA_DIR=/data`,`BACKUP_RETENTION`,`WORKSPACE_RETENTION` (recommended 14; code default 100) |
+| `opencode-panel` (optional) | `panel/` | — | `8080` (public, behind TLS) | `PANEL_CPF`,`PANEL_PASSWORD`,`PANEL_SECRET`,`BACKUP_TOKEN`,`BACKUP_URL`,`HELPER_URL`,`BROWSER_*` (incl. `BROWSER_PASSWORD`,`BROWSER_CDP_URL`,`BROWSER_PUBLIC_URL`,`CDP_TOKEN`/`BROWSER_CDP_TOKEN`); `SALES_API_URL`,`SALES_API_TOKEN` (sales wiring step below) |
 | `browser` | `browser/` | `browser-volume`→`/config` | `9223` CDP proxy (private only); Selkies UI (public, behind TLS) | `CDP_TOKEN` (fallback `BROWSER_CDP_TOKEN`),`BROWSER_INTERNAL_HOST`,`PASSWORD`,`CUSTOM_USER`,`PUID`,`PGID` |
 | `bridge` | `bridge/` | — (host-managed Postgres, step 0) | `8080` (private) | `DATABASE_URL`,`INTERNAL_TOKEN`,`SALES_API_TOKEN`,`PANEL_SALES_TOKEN`,`OPENCODE_URL` + exactly one of `OPENCODE_PASSWORD`/`OPENCODE_TOKEN`; poller processes (separate services, cutover only) add `TELEGRAM_BOT_TOKEN`,`BOT_SLUG`,`TELEGRAM_GROUP_ID`,`TELEGRAM_ALLOWED_USER_IDS` |
 | Postgres | host-managed image/service (no repo context) | host-managed data volume (backed up by host) | `5432` (private TCP only) | host-provisioned; issue `DATABASE_URL` to bridge/pollers only |
-Counting: 6 logical = `opencode`, `opencode-backup`, `opencode-panel`,
+Counting: 6 logical (panel optional) = `opencode`, `opencode-backup`, `opencode-panel`,
 `browser`, `bridge`, Postgres; `+1` poller process per bot token at
 cutover.
 
 ### Secrets (deploy delta)
 
-Names only here; per-service lists in `../.env.example` (shared) and
-`bridge/.env.example` (bridge/pollers); contracts in
+Names only here; per-service lists in the root `.env.example` (shared) and
+the service examples (`opencode/`, `backup/`, `bridge/`, `panel/`,
+`browser/`) plus `scripts/.env.example`; contracts in
 [docs/architecture.md](architecture.md). Never commit real
 tokens, cloud token prefixes, PEM keys, `service.json`, `rclone.conf`,
 `hosts.yml`, `*.pem`/`*.key`, CPF, or personal email — `.env.example` holds
@@ -139,8 +143,8 @@ The bridge does not provision its database. On a fresh install, in order:
 ### Deploy steps (dependency order)
 
 Create the services from the build contexts in the table above, attach
-the volumes, and set the envs from `../.env.example` +
-`bridge/.env.example`, in this dependency order:
+the volumes, and set the envs from the root `.env.example` plus each
+service's `.env.example`, in this dependency order:
 
 **Default (6)** — no Celery, no Redis:
 

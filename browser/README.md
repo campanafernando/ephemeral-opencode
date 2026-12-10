@@ -3,6 +3,8 @@
 One Chromium carries both agent automation and human gate-clearing. Logins
 live in the profile volume (`/config`); tabs are disposable, the profile is
 durable — never clear cookies/site data/profile to "fix" a browser problem.
+Environment names: [`.env.example`](.env.example) (subset; the CDP token is
+shared with the root file).
 
 ## Transports
 

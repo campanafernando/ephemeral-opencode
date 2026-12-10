@@ -1,183 +1,95 @@
 # ephemeral-opencode
 
-![ephemeral-opencode in a terminal: copy the env template, services come online on persistent volumes over private networking, then open the panel and pair your phone](docs/assets/ephemeral-terminal.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A thin, host-portable recipe for a persistent remote OpenCode instance:
-OpenCode with its state on one volume, a mobile panel for login and pairing,
-a cloud browser, state-only backups archived off-host, a thin bridge API
-over Postgres, and Telegram polling as separate processes. Change the host
-and only the deployment profile changes; the service contracts stay the
-same (Portability contract in [docs/architecture.md](docs/architecture.md)).
+A host-portable recipe for a persistent remote OpenCode instance: state on one
+volume, a thin bridge over Postgres for Telegram bots, state-only backups, an
+on-demand Selkies browser, and an optional mobile panel.
 
-This repository is the generic recipe. Deployment-specific state (hosts,
-deployment ids, accounts, live flags, personal data) belongs in a private
-orchestrator workspace, never here.
+![ephemeral-opencode in a terminal: copy the env templates, services come online on persistent volumes over private networking, then open the optional panel or the bridge mobile surface and pair your phone](docs/assets/ephemeral-terminal.svg)
 
-Language note: this README (the recipe and quick start) is in English. Some
-linked operational docs and service READMEs are in Portuguese; where a
-translation lags the code, the code and the env names in `.env.example` /
-`bridge/.env.example` are canonical.
+## What is this?
 
-## Branches
+This repository is the **generic, MIT-licensed recipe**, not a hosted service.
+It defines the service contracts, ports, volumes, and env names; run it on any
+Docker-compatible host. Operator-specific modules, site content, accounts, and
+live state stay in the maintainer's private workspace, never here.
 
-`develop` is the integration branch; `main` is the stable/release branch.
-Deploy only from `main` after `bash scripts/check.sh` passes. The CI is
-zero-cost OpenCode-only: pre-push hook + daily validation. See
-[docs/branching.md](docs/branching.md) and [docs/opencode-ci.md](docs/opencode-ci.md).
+A reference deployment may run a different **profile** (optional panel removed,
+browser on-demand, lean `opencode`) without changing the contracts. See
+[deployment profiles](docs/deployment-profiles.md).
 
-## Default shape — 6 services
+## Services
 
-| Service | Build context | Role | Persistent volume |
+| Service | Role | Required? | Guide |
 |---|---|---|---|
-| `opencode` | `opencode/` | OpenCode server + MCPs + backup/link helpers | `opencode-data` → `/root` |
-| `bridge` | `bridge/` | Thin FastAPI over Postgres: notify/outbox, bot registry, session prompt/wait, sales summary; the Telegram poller is a separate process | — (external Postgres) |
-| `postgres` | host-managed Postgres | Single durable store for the bridge (bots, sessions, messages, offsets, sales) | host-managed |
-| `opencode-backup` | `backup/` | Snapshots, link registry, artifacts, workspace state | `opencode-backup-volume` → `/data` |
-| `opencode-panel` | `panel/` | Login, pairing link/QR, status, browser card; optional after mobile-bridge parity | — |
-| `browser` | `browser/` | Headed Chromium, Selkies web UI, private CDP proxy; on-demand (stop/start) | `browser-volume` → `/config` |
+| `opencode` | OpenCode server + MCPs + backup/link helpers | yes | [opencode/README.md](opencode/README.md) |
+| `bridge` | Thin FastAPI over Postgres: bots, sessions, sales, mobile surface | yes | [bridge/README.md](bridge/README.md) |
+| Postgres | Durable store for the bridge (bots, sessions, offsets, sales) | yes | [docs/deploy.md](docs/deploy.md) |
+| `opencode-backup` | Snapshots, link registry, artifacts, workspace state | yes | [backup/README.md](backup/README.md) |
+| `browser` | Selkies L0 Chromium + private CDP proxy | on demand | [browser/README.md](browser/README.md) |
+| `opencode-panel` | Login, pairing link/QR, status, browser card | optional | [panel/README.md](panel/README.md) |
+| Telegram pollers | One `python -m app.poller` process per bot token | at cutover | [bridge/README.md](bridge/README.md) |
 
-The bridge API never starts a Telegram poller. At bot cutover, start one
-`python -m app.poller` process per token (`BOT_SLUG`, offset in
-`bot_poll_offsets`), never two pollers for the same token.
-
-## Requirements
-
-- A Docker-compatible host that builds the listed contexts and runs
-  long-lived processes (OpenCode server and watchdog loop, bridge API,
-  optional poller processes).
-- Persistent volumes that survive redeploys, mounted at the paths above.
-- A managed Postgres reachable from the bridge, with the schema in
-  `bridge/schema.sql` applied and a minimal seeded `front`/`bot` row (see
-  Quick start; an empty database passes `/ready` but serves no bots).
-- Private networking or service discovery, addressed through env-configured
-  URLs (`BACKUP_URL`, `HELPER_URL`, `BROWSER_CDP_URL`, `DATABASE_URL`, ...).
-- TLS termination at the edge for the public endpoints (panel, browser web
-  UI, and the helper/OpenCode endpoint only where needed for pairing). The
-  browser CDP proxy stays on the private network, token required.
-- Optional: a Google Drive folder plus rclone credentials for off-host
-  archives, a Telegram bot token, and model credentials for the OpenCode
-  server.
+The bridge API never starts a poller. Never run two pollers for the same token.
 
 ## Quick start
 
-```sh
-git clone <repository-url> ephemeral-opencode
-cd ephemeral-opencode
-cp .env.example .env       # fill placeholders; .env stays uncommitted
-openssl rand -hex 32       # repeat per secret; store values in the host secret store
-```
+There is no compose file or one-click installer: each host maps the build
+contexts, volumes, and envs itself. The full contract is
+[docs/deploy.md](docs/deploy.md).
 
-1. Provision a managed Postgres reachable from the bridge and set
-   `DATABASE_URL` in the host secret store. Apply the schema (needs `psql`
-   and `DATABASE_URL` in the environment):
+1. Provision a managed Postgres and the persistent volumes; apply
+   `bridge/schema.sql` and seed a `front`/`bot` row (step 0 in
+   [docs/deploy.md](docs/deploy.md)).
+2. Deploy in dependency order: `opencode-backup` → `opencode` → `bridge` →
+   optional `opencode-panel` → optional `browser`.
+3. Set the shared values from the root `.env.example` and each service's
+   example (`opencode/`, `backup/`, `bridge/`, `panel/`, `browser/`; scripts in
+   `scripts/.env.example`). Copy to `.env` locally only; never commit it.
+4. Verify the bridge against the seeded database (`/ready` alone is not proof),
+   then run `bash scripts/check.sh` locally.
+5. Pair a phone through the optional panel or `opencode pair`; the durable
+   address is the server link, not a one-time code.
 
-   ```sh
-   DATABASE_URL='<postgres-dsn>' bridge/scripts/apply_schema.sh bridge/schema.sql
-   ```
+## Documentation
 
-   Then seed the minimal `front` + `bot` rows the bridge serves (replace
-   the placeholders; `BOT_SLUG` in the poller envs must match):
-
-   ```sql
-   INSERT INTO front(slug, display_name) VALUES ('<bot-slug>', '<display name>')
-     ON CONFLICT (slug) DO NOTHING;
-   INSERT INTO bot(slug) VALUES ('<bot-slug>')
-     ON CONFLICT (slug) DO NOTHING;
-   ```
-
-   These steps are manual on purpose: nothing in this repo provisions
-   Postgres, applies the schema, or seeds rows for you.
-2. Deploy in dependency order: `postgres` → `opencode-backup` (`backup/`) →
-   `opencode` (`opencode/`) → `bridge` (`bridge/`) → `opencode-panel`
-   (`panel/`) → `browser` (`browser/`).
-3. Attach the persistent volumes before first boot and set each service's
-   envs from [.env.example](.env.example) (bridge/Postgres/poller names are
-   in its bridge section; the panel's sales/CDP names are in its panel
-   section). On the reference profile, set the panel's
-   `SALES_API_URL` to the bridge's private URL explicitly.
-4. First boot of `opencode` restores the latest snapshot (empty volume:
-   starts fresh), removes any tunnel identity artifact, and marks the
-   migration done; later boots skip the restore.
-5. Verify the bridge against the seeded database (an empty `{"bots": []}`
-   means the seed in step 1 did not land; `/ready` alone is not proof):
-
-   ```sh
-   curl -H "Authorization: Bearer <INTERNAL_TOKEN>" http://<bridge-host>:8080/v1/bots
-   ```
-6. Open the panel, log in, and generate a one-time pairing code (QR, about
-   5 minutes). The panel also shows the durable address, which pairing codes
-   never replace.
-
-There is no compose file and no one-click install: each platform maps the
-build contexts, volumes, and envs itself, per [docs/deploy.md](docs/deploy.md).
-
-## Lightweight deployment profile
-
-The default shape above is the starting point, not the only one. An opt-in
-**lean profile** for the `opencode` service trims the always-on cost without
-changing the service contracts: the per-session host-platform MCP is off
-(use the platform CLI/API when you need it), the browser MCP/relay stays
-resident, the watchdog probes the loopback API with `curl` instead of
-spawning a CLI process, database backups run hourly instead of every
-15 minutes, and a host memory cap guards against unbounded growth. The
-link/pairing helper is only dropped together with the panel (its own flag,
-set in the same window) — never by the lean profile alone.
-
-The profile is env-gated (`OPENCODE_LEAN_PROFILE=1`, default off) and applied
-in a controlled deploy window; with the flag off, behaviour is the default
-above, byte for byte. Details, env names, and rollback:
-[opencode/README.md](opencode/README.md) (core vs optional, P1/P2/P3
-profiles), [docs/deploy.md](docs/deploy.md) (lean steps), and
-[docs/cost.md](docs/cost.md) (usage-based ranges).
-
-## Scope
-
-This public snapshot contains only the 6-service default above. Legacy and
-operator-specific modules from the maintainer's private deployment (an
-earlier Celery/Redis archive profile and other operator-specific automation)
-are **not included here**; they live in the operator's private workspace.
-New installs use the 6-service shape and need no Celery or Redis.
-
-## Operations
-
-| Action | Purpose |
+| If you want to… | Read |
 |---|---|
-| Log in to the panel (`PANEL_*`) | Status, durable address, browser card |
-| Generate a pairing code (`POST /api/new-link`) | One-time code + QR, about 5 minutes; does not replace the durable address |
-| Open the browser web UI | Selkies UI behind TLS; CDP proxy private and token-gated |
-| Start a poller (`python -m app.poller`) | One token per process, for a bot cutover; stop the old poller first |
-| Trigger a backup | Snapshots/artifacts through `opencode-backup` on its `/data` volume |
+| Find the right doc | [docs/README.md](docs/README.md) |
+| Configure envs and understand root vs per-service files | [docs/configuration.md](docs/configuration.md) |
+| Choose a profile (optional panel, browser on-demand, lean) | [docs/deployment-profiles.md](docs/deployment-profiles.md) |
+| Understand services, ports, volumes, trust boundaries | [docs/architecture.md](docs/architecture.md) |
+| Deploy on a Docker-compatible host / Railway | [docs/deploy.md](docs/deploy.md) |
+| Keep secrets out of the repo and off logs | [docs/security.md](docs/security.md) |
+| Size services and understand sleep/on-demand cost | [docs/cost.md](docs/cost.md) |
+| Run the canonical checks | [docs/validation.md](docs/validation.md) |
+| Work on a branch / use the zero-cost CI | [docs/branching.md](docs/branching.md), [docs/opencode-ci.md](docs/opencode-ci.md) |
+| Understand the bridge/mobile and sales contract | [docs/bridge-wrapper.md](docs/bridge-wrapper.md) |
 
-## Persistence and security
+## Deployment profiles
 
-State lives on the volumes above; everything else is stateless or remote.
-`opencode-backup` stores full snapshots, workspace snapshots and artifacts
-on its `/data` volume, with retention controlled by `BACKUP_RETENTION` /
-`WORKSPACE_RETENTION`. Secrets are never inside a backup: token files,
-tunnel identity, `.env` files and keys are excluded.
+The default is the 6-service recipe above (panel optional, browser Selkies L0).
+The maintainer's reference profile removes the panel after mobile-bridge
+parity, runs the browser on-demand, and enables the lean P1 profile. Those are
+profile choices; ports, volumes, env names, and service boundaries stay stable.
+See [docs/deployment-profiles.md](docs/deployment-profiles.md) and
+[opencode/README.md](opencode/README.md).
 
-Never commit secrets. `.env.example` is names/placeholders only; real values
-live in the host secret store. See [docs/security.md](docs/security.md).
+## Support
 
-## Validation
+- Usage questions and bugs: GitHub Issues/Discussions on this repository.
+- Security reports: follow [SECURITY.md](SECURITY.md); do not open a public
+  issue for a suspected vulnerability or secret leak.
+- No personal contact or operator data is part of this repository.
 
-Canonical, reproducible check for the default profile (panel + bridge):
+## Contributing
 
-```sh
-bash scripts/check.sh
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the canonical check
+(`bash scripts/check.sh`), and pull-request rules. Community expectations are in
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md); notable changes are in
+[CHANGELOG.md](CHANGELOG.md).
 
-`docs/validation.md` is the single source of truth (compileall, per-service
-venvs/pytest, per-file `node --check`, gitleaks when available,
-`git diff --check`). There is no CI in this repository; run the script
-locally.
+## License
 
-## More
-
-- [docs/architecture.md](docs/architecture.md) — services, portability
-  contract, reference deployment, backups, MCPs.
-- [docs/deploy.md](docs/deploy.md) — generic deploy contract and the
-  Railway reference profile.
-- [docs/security.md](docs/security.md) — secrets, sanitization, permissions.
-- [docs/cost.md](docs/cost.md) — sizing and cost caps.
-- [HANDOFF.md](HANDOFF.md) — generic handoff template.
+MIT — see [LICENSE](LICENSE).

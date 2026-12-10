@@ -1,7 +1,9 @@
 # opencode-backup
 
 Snapshots, link registry, artifacts (`/artifact/*`) and workspace state.
-Build context is this directory (`backup/`).
+Build context is this directory (`backup/`). Environment names:
+[`.env.example`](.env.example) (subset; `BACKUP_TOKEN` is shared with the
+root file).
 
 ## Artifact seed
 

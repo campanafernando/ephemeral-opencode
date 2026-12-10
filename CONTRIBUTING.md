@@ -5,7 +5,8 @@ Thanks for your interest. This repository is a deployment recipe (see
 
 ## Setup
 
-Prerequisites: Python 3.12, Node 20, and git (`gitleaks` is optional
+Prerequisites: Python 3.12 with `venv`/`ensurepip` (Debian/Ubuntu:
+`python3-venv`), Node 20, and git (`gitleaks` is optional
 locally; the check script skips the secret scan when it is absent).
 
 You do not need to create virtualenvs by hand: `bash scripts/check.sh`
@@ -23,9 +24,12 @@ bash scripts/check.sh
 ```
 
 That single script — compileall, pytest for `panel`/`bridge`, a
-per-file `node --check` loop, gitleaks when available, and
-`git diff --check` — is the source of truth. Run it locally; there is no
-CI in this repository.
+per-file `node --check` loop, the env-example drift guard, gitleaks when
+available, and `git diff --check` — is the source of truth. Run it locally;
+there is no
+hosted CI runner in this repository. The maintainer's OpenCode-only
+automation runs the same checks daily (see
+[docs/opencode-ci.md](docs/opencode-ci.md)).
 See [docs/validation.md](docs/validation.md) for what each step does.
 Please link there instead of copying a diverging variant of the commands.
 

@@ -29,8 +29,8 @@ Telegram poller (separate process, one token per `BOT_SLUG`):
 python -m app.poller
 ```
 
-The API never starts the poller. Poller config names are in `.env.example`
-(this directory, mirrored in the root `.env.example` bridge section); the
+The API never starts the poller. Poller config names are in this
+directory's `.env.example` (subset; shared secrets in the root file); the
 poller also requires a seeded `front`/`bot` row for its `BOT_SLUG` (see the
 root README quick start). Offsets live in `bot_poll_offsets` and history in
 `bot_messages`.

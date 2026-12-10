@@ -63,7 +63,7 @@ backup/         Node server, package manifest, Dockerfile
 bridge/         Thin FastAPI/Postgres API + Telegram poller (app.poller); tests
 scripts/        Backup/restore/workspace/watchdog/link helpers
 docs/           Architecture, deploy, security, cost, validation
-.env.example    Placeholder variable names (NOT secrets)
+.env.example    Placeholder variable names (NOT secrets); root + per service
 HANDOFF.md      This generic template
 ```
 
@@ -71,7 +71,7 @@ HANDOFF.md      This generic template
 
 Variable/secret **names** used by the recipe (values are injected by the
 host secret store — your hosting platform's service variables / secret
-manager; see `.env.example`):
+manager; see the root and per-service `.env.example` files):
 
 Default profile (6 services — bridge/Postgres/poller first):
 
@@ -93,9 +93,10 @@ Reference-profile extras (only when using the Railway reference profile):
 - `RAILWAY_API_TOKEN`
 - The OpenCode OAuth token, the `gh` CLI token, and SSH keys
 
-Use `.env.example` with placeholders. Do not copy a configured instance's
-secret-bearing files (for example `rclone.conf`, PEM/key files, or
-instance handoff files with personal data) into this repo.
+Use the root and per-service `.env.example` files with placeholders. Do not
+copy a configured instance's secret-bearing files (for example
+`rclone.conf`, PEM/key files, or instance handoff files with personal data)
+into this repo.
 
 ## 6. Validation
 
@@ -123,7 +124,8 @@ scan, `git diff --check`). Review the staged diff as well.
 
 ## 8. Next steps for an adopter
 
-1. Copy `.env.example` to `.env` locally and fill in your own values.
+1. Copy the root `.env.example` and the relevant service examples to
+   `.env` locally and fill in your own values.
 2. Follow `docs/deploy.md` to create the services and volumes.
 3. Run the canonical validation block in `README.md` (§ Validation).
 4. Record your own instance's status in your own private tracking system —

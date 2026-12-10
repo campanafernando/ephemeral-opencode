@@ -28,24 +28,20 @@ references only, never the values).
 
 ## Branch and release model
 
-This project has two views of the same tree:
+- **`develop`** is the integration branch; changes land there first.
+- **`main`** is the stable/release branch; deploy from `main` after
+  `bash scripts/check.sh` passes.
+- The maintainer's private orchestrator workspace is a separate repository
+  and is never published. This repository contains only the generic recipe;
+  operator-specific modules, live state, secrets, and personal data stay out.
+- Published releases are tagged snapshots of `main`; older snapshots get no
+  security backports. Report issues against the commit you deployed.
 
-- **`main` — private working recipe.** The maintainer's working branch.
-  Fixes, hardening, and documentation land here first. This branch is
-  never published as-is: its history may contain instance snapshots.
-- **`public-whitelabel` — public snapshot.** A clean, single root commit
-  regenerated from reviewed fixes on `main`. This snapshot — not the
-  private repository — is what gets published as the public/whitelabel
-  repo. Never make the private repository itself public.
-
-There is no long-lived "default branch" promise for published code: each
-published snapshot is an immutable point in time. Report issues against
-the snapshot commit you deployed; fixes land on `main` and reach the
-public tree only through a regenerated snapshot. Personal instance data
-(secrets, state, PII) never enters either branch — see `docs/security.md`.
+Nothing from the private workspace is merged into this repository; the public
+tree is the reusable whitelabel recipe.
 
 ## Supported versions
 
-Only the current `public-whitelabel` snapshot is supported. Older snapshots
-receive no security backports; upgrade by redeploying a newer snapshot.
+Only the current `main` (latest release/tag) is supported. Older snapshots
+receive no security backports; upgrade by deploying a newer commit/tag.
 Pin images and CLI versions in Dockerfiles before any production use.

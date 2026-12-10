@@ -12,18 +12,20 @@ Docker-compatible platforms without changing service contracts.
 |---|---|---|---|---|
 | `opencode` | `opencode/` (`node:22-slim`, `@opencode-ai/cli`; optional host-CLI for the reference profile MCP) | OpenCode server + MCPs + backup/link-helper | `opencode-data` → `/root` | `8787` link-helper (private HTTP); OpenCode server (private listener/proxy; see `OPENCODE_URL` topology) |
 | `opencode-backup` | `backup/` (`node:22-slim`, `node:sqlite`) | snapshots + link registry + artifacts + workspace state | `opencode-backup-volume` → `/data` | `8080` (private HTTP) |
-| `opencode-panel` | `panel/` (`python:3.12-slim`, FastAPI/Uvicorn) | login/link/QR/status/browser card | — | `8080` (public HTTP) |
+| `opencode-panel` (optional) | `panel/` (`python:3.12-slim`, FastAPI/Uvicorn) | login/link/QR/status/browser card | — | `8080` (public HTTP) |
 | `browser` | `browser/` (`lscr.io/linuxserver/chromium`, Selkies, nginx) | headed Chromium + web UI + private CDP proxy | `browser-volume` → `/config` | `9223` CDP proxy (private HTTP); Selkies web UI (public HTTP) |
 | `bridge` | `bridge/` (`python:3.12-slim`, FastAPI/Uvicorn) | thin API: notify/outbox (**store-only**, no consumer in repo), bot registry + session prompt/wait/messages, admin status, sales summary; Telegram poller is a separate `python -m app.poller` process per token (API never starts it) | — (external Postgres) | `8080` (private HTTP) |
 | Postgres | host-managed Postgres image/service (no build context in this repo) | bridge database (`front`/`bot` registry, sessions, poll offsets/history, `alert`/`outbox`, sales events) | host-managed Postgres data volume (profile choice) | `5432` (private TCP only) |
 
 The profile counts as **6 logical services = 5 repo images + Postgres**:
-`opencode`, `opencode-backup` (always-on), `opencode-panel`, `browser`
-(sleepable), `bridge`, plus host-managed Postgres (`5432`, private only;
-no build context in this repo). Bridge Telegram pollers are **not** part
-of the 6: add `+1` separate `python -m app.poller` process per bot token
-at cutover (no port; the API image never starts one). A fresh install may
-run zero pollers. A new install does not need Celery or Redis.
+`opencode`, `opencode-backup` (always-on), `browser` (on-demand), `bridge`,
+plus the optional `opencode-panel` and host-managed Postgres (`5432`, private
+only; no build context in this repo). The panel is optional: the bridge's
+mobile surface covers login/link/status/sales/backup when enabled; a
+reference deployment may remove it after parity. Bridge Telegram pollers are
+**not** part of the 6: add `+1` separate `python -m app.poller` process per
+bot token at cutover (no port; the API image never starts one). A fresh
+install may run zero pollers. A new install does not need Celery or Redis.
 
 Legacy and operator-specific modules from the maintainer's private
 deployment are not included in this public repo; they live in the
@@ -96,8 +98,9 @@ Public exposure is limited to the panel, the browser web UI, and the helper/Open
 | Postgres | host-managed image/service | `5432` (private TCP only) | host-managed data volume (survives redeploys; included in host backup plan) | provisioned by host; `DATABASE_URL` is issued to bridge/pollers only | none (receives calls) |
 
 Env names above reflect the code and the per-service example files (root
-`.env.example` for shared/panel/browser names, `bridge/.env.example` for
-bridge/poller names); bridge `/ready` only checks Postgres ping + OpenCode
+`.env.example` for shared must-match values; `opencode/`, `backup/`,
+`bridge/`, `panel/`, `browser/` and `scripts/.env.example` for the rest);
+bridge `/ready` only checks Postgres ping + OpenCode
 `/api/info` — it does **not** check that `bridge/schema.sql` was applied or
 that any `front`/`bot` row was seeded (see [deploy](deploy.md) step 0).
 
@@ -219,8 +222,10 @@ the secret). The panel likewise reads `CDP_TOKEN` or `BROWSER_CDP_TOKEN`. There 
 template's `:9223` and Chromium stays on loopback `:9222`; `BROWSER_INTERNAL_HOST` is only the
 private host name rewritten into `ws://` URLs. `sub_filter` rewrites
 `ws://127.0.0.1:9222`/`ws://localhost:9222` → `ws://<private-host>:9223`. Selkies login
-via env (`PASSWORD`, `CUSTOM_USER`…). `browser-volume` `/config`. Serverless sleep allowed.
-Do not commit `CDP_TOKEN`. (The origin had `X-CDP-Token` required but without enforcement in the proxy;
+via env (`PASSWORD`, `CUSTOM_USER`…). `browser-volume` `/config`. Run it **on demand**: stop the
+deployment when idle (`scripts/browser-on-demand.sh stop`); the service, `/config` volume, and
+public Selkies domain stay, so logins survive. Do not commit `CDP_TOKEN`. (The origin had
+`X-CDP-Token` required but without enforcement in the proxy;
 the template adds `if ($http_x_cdp_token != "__CDP_TOKEN__") return 403`.)
 
 Two transports share the one Chromium, and they must not be confused:

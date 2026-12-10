@@ -94,7 +94,8 @@ use is cold. Not recommended as a starting point.
 | `OPENCODE_LEAN_MEMORY_CAP_GB` | — | `3` — host dashboard guardrail, not enforced in-container |
 | `OPENCODE_ROUTER_ONLY` | `0` | `1` = warn logs + no autoupdate/telemetry (also exported by lean) |
 
-Full list with comments: [.env.example](../.env.example) (opencode section).
+Full list with comments: [`.env.example`](.env.example) in this directory
+(shared must-match values in the root `.env.example`).
 
 ## Config files and boot behaviour
 
